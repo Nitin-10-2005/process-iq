@@ -1,0 +1,23 @@
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests',
+  use: { baseURL: 'http://127.0.0.1:5173', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  webServer: [
+    {
+      command: '../.venv/bin/uvicorn processiq.api:app --app-dir ../backend --host 127.0.0.1 --port 8000',
+      url: 'http://127.0.0.1:8000/api/v1/readiness',
+      reuseExistingServer: false,
+    },
+    {
+      command: 'npm run build && npm run preview -- --port 5173 --strictPort',
+      url: 'http://127.0.0.1:5173',
+      reuseExistingServer: false,
+    },
+  ],
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1440, height: 1000 } } },
+    { name: 'tablet', use: { viewport: { width: 834, height: 1112 } } },
+    { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
+  ],
+});

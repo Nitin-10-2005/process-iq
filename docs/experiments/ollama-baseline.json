@@ -1,0 +1,82 @@
+{
+  "executed_at": "2026-12-11T16:22:35.569300+00:00",
+  "provider": "ollama",
+  "models": [
+    {
+      "name": "nomic-embed-text:latest",
+      "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+    },
+    {
+      "name": "qwen3:4b",
+      "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7"
+    }
+  ],
+  "cases": [
+    {
+      "kind": "tool_selection",
+      "question": "Get the timeline for DEMO-0001.",
+      "passed": true,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_vj8bngfe",
+            "function": {
+              "index": 0,
+              "name": "case_timeline",
+              "arguments": {
+                "case_id": "DEMO-0001"
+              }
+            }
+          }
+        ]
+      },
+      "model": "qwen3:4b",
+      "latency_ms": 11917,
+      "input_tokens": 154,
+      "output_tokens": 196
+    },
+    {
+      "kind": "tool_selection",
+      "question": "Inspect the recorded events for DEMO-0020; do not calculate from memory.",
+      "passed": true,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_if97y5jo",
+            "function": {
+              "index": 0,
+              "name": "case_timeline",
+              "arguments": {
+                "case_id": "DEMO-0020"
+              }
+            }
+          }
+        ]
+      },
+      "model": "qwen3:4b",
+      "latency_ms": 17172,
+      "input_tokens": 161,
+      "output_tokens": 405
+    },
+    {
+      "kind": "structured_abstention",
+      "passed": true,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"abstained\": true,\n  \"reason\": \"No evidence supplied. The question asks for the real supplier revenue, but there is no evidence or context provided to determine this value. The rule states that if no evidence is supplied, the assistant should abstain from answering.\"\n}"
+      },
+      "model": "qwen3:4b",
+      "latency_ms": 2782,
+      "input_tokens": 42,
+      "output_tokens": 62
+    }
+  ],
+  "embedding": {
+    "count": 1,
+    "dimensions": 768
+  }
+}
