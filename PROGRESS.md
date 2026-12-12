@@ -46,3 +46,7 @@ The saved earlier narrow [Ollama baseline](docs/experiments/ollama-baseline.json
 The [workspace trial](docs/experiments/workspace-baseline.json) used native Ollama with `nomic-embed-text` and `qwen3:4b`, plus the migrated PostgreSQL test database. Three fictional corpus documents were indexed. Three document-level evaluation queries ranked the expected source first in lexical, semantic and hybrid modes. An unrelated analyst was excluded from a private test document by both search and direct citation resolution. The full investigative graph attempted a synthetic case question and reached 1,024 output tokens without calling a tool. It returned an abstention. The experiment did not use the durable worker or exercise the streaming API.
 
 The synthetic source contains 36 item traces and 146 events. Its 6 repeated-activity cases and 10 review findings describe the fictional fixture.
+
+## Portfolio presentation after v1.1.0-rc.1
+
+The documentation handoff reorganizes architectural notes by domain and adds the portfolio README, actual synthetic captures, a concise animated demonstration and a structured study route. The release tag remains on the verified application revision. See the [documentation index](docs/README.md) and [showcase](docs/SHOWCASE.md).

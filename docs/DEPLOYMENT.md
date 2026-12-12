@@ -67,7 +67,7 @@ Compare workflow, decision and audit counts with the source. Verify the vector e
 
 ## Native investigations
 
-Install and start the native Ollama service with the pinned models listed in [the investigation guide](investigations.md). Prepare the owner-managed schema and the checkpoint tables, then grant privileges to the runtime identity.
+Install and start the native Ollama service with the pinned models listed in [the investigation guide](AGENT_ARCHITECTURE.md). Prepare the owner-managed schema and the checkpoint tables, then grant privileges to the runtime identity.
 
 ```sh
 export PYTHONPATH=backend

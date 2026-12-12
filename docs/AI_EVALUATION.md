@@ -6,7 +6,7 @@ The [64-case catalog](../evaluation/sprint-cases.tsv) covers process traces, det
 
 Both reported questions failed on the 1.0 Compose deployment. The bottleneck request eventually produced an analytical tool call, then exhausted both attempts at an irrelevant policy stage. The invoice-correction request exhausted both analytical attempts. The baseline rendered a modal-independent sign-in form inside Evaluation after cookie removal. A valid analyst cookie opened Evaluation directly.
 
-The isolated Qwen3 4B native protocol check tried five requests against one typed tool. Three thinking-disabled requests each exhausted their 192-token allowance without producing a call. Two thinking-enabled requests correctly selected the bottleneck tool and arguments in 12.78 and 12.24 seconds, using 426 and 404 output tokens with a 640-token cap. This comparison changed both the thinking setting and the token allowance. Earlier matched-budget trials are in the [investigation guide](investigations.md).
+The isolated Qwen3 4B native protocol check tried five requests against one typed tool. Three thinking-disabled requests each exhausted their 192-token allowance without producing a call. Two thinking-enabled requests correctly selected the bottleneck tool and arguments in 12.78 and 12.24 seconds, using 426 and 404 output tokens with a 640-token cap. This comparison changed both the thinking setting and the token allowance. Earlier matched-budget trials are in the [investigation guide](AGENT_ARCHITECTURE.md).
 
 In the first automatic-mode trial, the combined question collected all three evidence types, and the policy question retrieved both relevant policy passages. Both failed model synthesis validation and were explicitly partial. The final automatic route renders evidence-backed measurements, source sections and the scoped human-review recommendation directly when the underlying registered tool results support it. These responses are recorded as deterministic evidence assessments. Qwen still selects the tool and its arguments.
 
@@ -32,3 +32,7 @@ The complete 1.1 record contains **27 executed and 37 skipped cases**. Of those 
 The native tasks measure the listed criteria, including exact evidence values, expected citations and whether the flow completed. Comprehensive narrative factuality, larger authorization corpora and latency under load remain open.
 
 Evaluation & LLMOps displays the recorded check counts and per-method document Recall@3 and MRR. The scorecard keeps tool, citation, exact-value and abstention samples visible so that small denominators remain apparent.
+
+## Metric definitions
+
+The [catalog](../evaluation/sprint-cases.tsv) specifies observable criteria for each task. A document Recall@3 hit requires the one labeled relevant document to appear among the top three distinct document titles. MRR averages the reciprocal first relevant rank, assigning zero for a miss. The [benchmark runner](../scripts/evaluate_sprint.py) records native model graphs, native embedding retrieval and deterministic regressions as distinct paths. Check exact numeric output and linked source passages before assessing free-form interpretation.

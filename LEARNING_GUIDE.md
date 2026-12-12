@@ -1,6 +1,6 @@
 # Learning guide
 
-1. Start with the [local setup](docs/deployment.md). The synthetic fixture is the reproducible demo. The [data provenance](docs/data-provenance.md) shows how the real BPI bytes and derived profiles were verified.
+1. Start with the [local setup](docs/DEPLOYMENT.md). The synthetic fixture is the reproducible demo. The [data provenance](docs/data-provenance.md) shows how the real BPI bytes and derived profiles were verified.
 2. Follow [ingestion](backend/processiq/ingestion.py) from bounded XES parsing through whole-case SHA-256 sampling. [Analytics](backend/processiq/analytics.py) computes durations, transitions and screening findings. [Storage](backend/processiq/storage.py) preserves timezone-aware events in DuckDB/Parquet.
 3. Trace the [knowledge API](backend/processiq/knowledge_api.py) into [document indexing](backend/processiq/services/knowledge.py). The PostgreSQL version rows retain the checksum, embedding model digest and chunk configuration. The same ACL is checked during candidate selection, citation reopen and result display. The [fictional corpus](corpus/) provides the exercise material.
 4. Follow [the investigation API](backend/processiq/agent_api.py) to the [queue](backend/processiq/services/investigations.py) and [worker](backend/processiq/services/worker.py). Inspect the [graph](backend/processiq/ai/agent.py), [native provider](backend/processiq/ai/provider.py) and [tool registry](backend/processiq/ai/tools.py). Read the [protocol experiment](docs/experiments/ollama-protocol-2026-12-12.json) alongside the [native end-to-end evaluation](docs/experiments/native-workspace-final-2026-12-12.json) to see which changes addressed the generation limit and which errors remain measured.
@@ -96,3 +96,103 @@ Inspect how an Ollama turn contributes validated evidence before the response mo
 - Run lexical and hybrid search for the same fictional policy. Explain differences using the passage text and document rank.
 - As an analyst, draft a simulation and then attempt to approve your own draft. Repeat as an independent manager and inspect the audit row and stream trace.
 - Restore a disposable database from the custom-format backup and verify counts, citations and append-only behavior.
+
+## An independent study route
+
+Work through the modules in order. Start with the loopback analytics demo and use a disposable database for writes. Treat the native benchmark as a measurement exercise, with a record of timeouts and skipped cases.
+
+### 1. Python and FastAPI
+
+Open [domain.py](backend/processiq/domain.py), then trace `search_cases` in [api.py](backend/processiq/api.py). Python type annotations describe expected values. FastAPI and Pydantic use annotations and explicit query constraints to validate HTTP inputs and describe them in OpenAPI.
+
+```python
+@app.get("/api/v1/cases", dependencies=[Depends(analytics_access)])
+```
+
+**Practice.** Query by an item fragment, sort by observed hours, then send a limit above the declared maximum. Compare the output ordering and the validation error.
+
+**Debug.** A request can fail at query validation, at the access dependency or during execution. Compare status codes and the server logs before changing the function.
+
+**Interview.** Which guarantees come from a type hint, from Pydantic and from the endpoint's access dependency?
+
+### 2. TypeScript, React and streaming
+
+Follow `InvestigationWorkspace` in [investigations.tsx](frontend/src/investigations.tsx) from its typed query results and `useState` calls to the `useEffect` that opens a named event stream.
+
+```ts
+const source = new EventSource(`/api/v1/investigations/${selectedId}/events`);
+```
+
+**Practice.** Open a saved run, reload its URL and compare the visible timeline. Then disconnect a synthetic run briefly in Chromium's network tools and observe the replay.
+
+**Debug.** Separate query-cache state from stream state. Trace owner and run IDs in query keys, stream cleanup on navigation and the last-event cursor in [the API](backend/processiq/agent_api.py).
+
+**Interview.** Which UI state can be recreated after reload and which decisions require a durable server record?
+
+### 3. SQL, PostgreSQL and workflow persistence
+
+Start with [the schema](backend/migrations/schema.sql). Follow `act` in [workflow_store.py](backend/processiq/services/workflow_store.py). A transaction locks the selected workflow row, checks the expected revision and commits the outcome with the idempotency receipt and audit.
+
+```python
+row = one(connection, 'SELECT * FROM workflows WHERE id=:id FOR UPDATE', {'id': identifier})
+```
+
+**Practice.** Reproduce the independent-review path in a fresh fixture database. Run the concurrent-decision test and compare the final revision with the number of decision records.
+
+**Debug.** A stale revision, duplicate request and forbidden self-approval have different causes. Inspect the returned status and the read-only history before retrying.
+
+**Interview.** Why do revision checks, row locks and idempotency keys solve different problems?
+
+### 4. Event data and process-mining algorithms
+
+Read `ingest_xes` in [ingestion.py](backend/processiq/ingestion.py), `calculate` in [analytics.py](backend/processiq/analytics.py) and `export_parquet` in [storage.py](backend/processiq/storage.py). Complete-case sampling keeps a selected transaction's chronology intact. The adjacent-event loop and exact variants derive distinct operational views.
+
+**Practice.** Compute one fixture transition gap manually, then inspect both the graph and the corresponding item timeline. Export a sample and compare its event rows using DuckDB.
+
+**Debug.** Start with timestamp parsing, case selection and source positions if an edge appears to disagree with the timeline. Record which filters change the evidence.
+
+**Interview.** Why can a long observed transition support a review while leaving causation unresolved?
+
+### 5. Transformers, tokenization and native inference
+
+A language model turns text into vocabulary tokens. Transformer attention weights information from preceding tokens, and autoregressive decoding produces output tokens iteratively. ProcessIQ calls a pre-trained local model. Read `OllamaProvider.chat` and `public_message` in [provider.py](backend/processiq/ai/provider.py). The adapter separates configured output budget, prompt bytes, measured token counts and stop reason.
+
+**Practice.** Choose two prompts from [the protocol experiments](docs/experiments/ollama-protocol-2026-12-12.json). Compare their reported token use, answer shape and stop reason with a bounded new local run.
+
+**Debug.** Determine whether a failing request exhausted generation length, failed to produce the tool envelope, or produced arguments that failed validation. Prompt bytes and tokens describe different measures of input size.
+
+**Interview.** How do context length, decoding budget and a structured response format affect the reliability of a tool call?
+
+### 6. Embeddings, pgvector, lexical search and RAG
+
+Open `OllamaProvider.embed` in [provider.py](backend/processiq/ai/provider.py). The adapter supplies query and document prefixes to an embedding model and checks the vector dimensions. In `search` in [knowledge.py](backend/processiq/services/knowledge.py), PostgreSQL uses lexical terms and exact cosine distance for authorized candidates. [retrieval.py](backend/processiq/ai/retrieval.py) combines ranking positions.
+
+```python
+scores[identifier] = scores.get(identifier, 0.0) + 1 / (constant + rank)
+```
+
+**Practice.** Compare lexical, semantic and hybrid results for an exact approval phrase and a paraphrase. Change a document version in the disposable workspace and revisit a previous citation.
+
+**Debug.** Inspect role access, selected version, model digest and lexical wording before tuning rank fusion. A relevant retrieved source and a correctly cited answer are separate checks.
+
+**Interview.** Why fuse ranks instead of adding lexical scores to vector distances? How should saved citations behave after an ACL change?
+
+### 7. LangGraph, tool calling, structured outputs and authorization
+
+Trace `initial_state`, `build_graph` and `validate_answer` in [agent.py](backend/processiq/ai/agent.py). Compare `tool_schemas` with `execute_tool` in [tools.py](backend/processiq/ai/tools.py). The application narrows the candidate tools and validates any proposed call. Structured fallback retains model selection and uses a typed envelope. Some answers use deterministic evidence presentation.
+
+**Practice.** Compare an observed process question, a missing-data question and an unauthorized action request. Mark where deterministic processing starts and where the model contributes.
+
+**Debug.** Follow the attempt's checkpoint and execution events. Check the actor's role and tool arguments before interpreting model prose.
+
+**Interview.** What could happen if a system enforced allowed operations only in the model prompt? Where should result authorization occur?
+
+### 8. Evaluation, LLMOps, security and DevOps
+
+Read [evaluate_sprint.py](scripts/evaluate_sprint.py), [metrics.py](backend/processiq/metrics.py), [verify.yml](.github/workflows/verify.yml) and [compose.yaml](compose.yaml). The workflow separates bounded native evaluation from hosted synthetic regression. Source, history, dependencies and both images have distinct gates. Prometheus labels are kept low-cardinality and Grafana aggregates process metrics.
+
+**Practice.** Run a small native and retrieval subset, compute Recall@3 and MRR by hand, then compare it with the benchmark report and the runtime dashboard. Rehearse a database restore with the [runbook](docs/DEPLOYMENT.md).
+
+**Debug.** Identify whether a zero series is missing telemetry, a completed zero count or a stopped scrape. For audit and ACL failures, inspect the runtime role before attempting changes.
+
+**Interview.** What would you need to measure before claiming that the local benchmark predicts behavior under a real operator workload?

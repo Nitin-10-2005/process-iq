@@ -13,3 +13,10 @@
 data/raw
 data/processed
 *.dump
+*.db
+*.sqlite*
+*.gguf
+*.safetensors
+*.key
+*.pem
+docs/assets

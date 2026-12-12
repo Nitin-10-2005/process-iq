@@ -30,3 +30,27 @@ The [numerical follow-up](experiments/native-workspace-final-2026-12-12.json) se
 For evaluation records, use the tool outputs and trace fields to distinguish selected tools, exact arguments, evidence availability, cited-source relevance and narrative factuality. Three held-out document questions ranked the expected document first with semantic and hybrid retrieval. Lexical retrieval returned the expected document for one question.
 
 The [matched-budget follow-up](experiments/ollama-matched-2026-12-12.json) used the same generation budget for each comparison. Replaying the original narrow prompt and context yielded the correct timeline call in both modes with 169 input and 151 output tokens. A different prompt/context combination yielded zero correct calls across four trials. This is evidence of sensitivity to the request configuration, and is too small a sample to rank latency or general reliability. A separate native schema-constrained request with no evidence returned a valid structured abstention.
+
+## Investigation states and native tool calling
+
+```mermaid
+flowchart TD
+  Q["Authorized queued run"] --> S["Deterministic scope, budget and evidence gates"]
+  S -->|"unsupported or forbidden"| F["Explicit gate result"]
+  S -->|"analytical or retrieval stage"| M["Qwen native Ollama tool envelope"]
+  M -->|"unusable envelope and retry available"| R["Qwen JSON-schema selection retry"]
+  M --> V["Validate tool, arguments and permissions"]
+  R --> V
+  V -->|"allowed"| T["Execute deterministic tool or permitted retrieval"]
+  V -->|"recovery limit reached"| P["Record gap or partial evidence"]
+  T -->|"more stages"| M
+  T -->|"evidence ready"| A{"Answer path"}
+  P --> A
+  A --> D["Deterministic evidence assessment"]
+  A --> N["Qwen interpretation with validated evidence references"]
+  D --> Z["Persist result and emit terminal event"]
+  N --> Z
+  F --> Z
+```
+
+The [graph](../backend/processiq/ai/agent.py) controls stage transitions. The [Ollama adapter](../backend/processiq/ai/provider.py) calls the native host endpoint and records turn metadata. [Tool contracts](TOOL_CONTRACTS.md) define the enforcement boundary. Workflow decisions use the separate [approval engine](WORKFLOW_ENGINE.md).

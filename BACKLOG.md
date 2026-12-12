@@ -19,3 +19,7 @@
 | C | Native reliability and retrieval evaluation | The manual questions, holdouts, retrieval tracks and skipped cases are enumerated in the 64-case catalog. See the 1.1 evaluation report. |
 | D–E | Product changes and responsive QA | The ten views were captured at four viewport sizes in both themes. The local acceptance test produced evidence-linked approval and simulation with a durable follow-up link. |
 | F–G | Deployment, security and release | Consult the 1.1 requirements matrix in the release audit for measured evidence and open gates. |
+
+## Portfolio handoff
+
+Repository presentation is tracked in the [documentation index](docs/README.md). The application stays frozen at the verified release candidate. The [release audit](RELEASE_AUDIT.md) tracks production validation and broader reliability as open.
