@@ -1,4 +1,26 @@
 import {test,expect} from '@playwright/test';
+
+test('protected views use a dedicated sign-in and retain a valid session after reload', async ({ page }) => {
+  const email = process.env.PROCESSIQ_E2E_ANALYST;
+  const password = process.env.PROCESSIQ_E2E_PASSWORD;
+  test.skip(!email || !password, 'Requires a disposable analyst account');
+  await page.goto('/?view=evaluation');
+  await expect(page.getByRole('heading', { name: 'Sign in to access the workspace' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
+  await page.getByLabel('Email').fill(email!);
+  await page.getByLabel('Password').fill(password!);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Recorded evaluation runs' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Recorded evaluation runs' })).toBeVisible();
+  await page.getByRole('button', { name: 'Administration', exact: true }).click();
+  await expect(page.getByText('Administrator access required.')).toBeVisible();
+  await page.getByRole('button', { name: 'Evaluation & LLMOps', exact: true }).click();
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sign in to access the workspace' })).toBeVisible();
+});
+
 test('analytics, search, timeline, risk and theme work against the real API',async({page},testInfo)=>{
  await page.goto('/');
  await expect(page.getByText('SYNTHETIC FIXTURE')).toBeVisible();
@@ -23,6 +45,10 @@ test('analytics, search, timeline, risk and theme work against the real API',asy
   await page.getByLabel('Focus activity').selectOption('Clear Invoice');
   await expect(transitions.getByRole('row')).toHaveCount(2);
  await page.screenshot({path:`test-results/${testInfo.project.name}-process-dark.png`,fullPage:true});
+ await page.getByRole('button',{name:'Open related transactions'}).click();
+ await expect(page.getByRole('button',{name:'Clear activity filter'})).toHaveText(/Clear Invoice/);
+ await page.getByRole('button',{name:'Observed span'}).click();
+ await expect(page.getByRole('columnheader',{name:'Observed span'})).toHaveAttribute('aria-sort','descending');
 });
 
 test('an analyst submits a proposal and a separate manager runs its simulation', async ({ browser }, testInfo) => {

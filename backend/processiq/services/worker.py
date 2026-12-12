@@ -6,6 +6,8 @@ import os
 from threading import Event, Thread
 
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg import Error as LockError
+from psycopg import connect
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -17,6 +19,7 @@ from processiq.security import Principal
 from processiq.services.investigations import record_event
 
 logger = logging.getLogger("uvicorn.error").getChild("processiq.worker")
+WORKER_LOCK = 413900064
 
 
 def log_execution(identifier, attempt, kind, fields):
@@ -103,18 +106,19 @@ def run_job(job, cases, dataset, stop):
 
 
 def claim_job():
+    """Recover abandoned attempts and claim the next job while holding the session worker lock."""
     with engine().begin() as connection:
-        connection.execute(text("SELECT pg_advisory_xact_lock(413900064)"))
-        expired = connection.execute(text("""
+        interrupted = connection.execute(text("""
             UPDATE agent_runs SET status=CASE WHEN cancel_requested THEN 'cancelled' ELSE 'failed' END,
-                error='Worker lease expired; explicit retry required',updated_at=now()
-            WHERE status='running' AND updated_at<now()-interval '7 minutes' RETURNING id,status,attempt
+                error=CASE WHEN cancel_requested THEN NULL ELSE 'Worker stopped; retry the investigation' END,
+                updated_at=now()
+            WHERE status='running' RETURNING id,status,attempt
         """)).mappings()
-        for row in expired:
-            record_event(connection, row["id"], row["status"], {"attempt": row["attempt"], "reason": "lease"})
+        for row in interrupted:
+            record_event(connection, row["id"], row["status"], {"attempt": row["attempt"], "reason": "worker_restart"})
         job = one(connection, """
             SELECT r.*,u.role FROM agent_runs r JOIN app_users u ON u.id=r.owner_id
-            WHERE r.status='queued' AND NOT EXISTS (SELECT 1 FROM agent_runs WHERE status='running')
+            WHERE r.status='queued'
             ORDER BY r.created_at,r.id FOR UPDATE OF r SKIP LOCKED LIMIT 1
         """)
         if job:
@@ -129,12 +133,19 @@ def claim_job():
 def run_worker(cases, dataset, stop):
     while not stop.is_set():
         try:
-            job = claim_job()
-            if job:
-                run_job(job, cases, dataset, stop)
-            else:
-                stop.wait(0.5)
-        except SQLAlchemyError:
+            with connect(checkpoint_url(), autocommit=True, connect_timeout=5) as lock:
+                owned = lock.execute("SELECT pg_try_advisory_lock(%s)", (WORKER_LOCK,)).fetchone()
+                if owned and owned[0]:
+                    while not stop.is_set():
+                        lock.execute("SELECT 1")
+                        job = claim_job()
+                        if job:
+                            run_job(job, cases, dataset, stop)
+                        else:
+                            stop.wait(0.5)
+                else:
+                    stop.wait(0.5)
+        except (SQLAlchemyError, LockError):
             logger.error("Worker database operation failed")
             stop.wait(5)
 

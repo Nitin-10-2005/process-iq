@@ -1,5 +1,6 @@
 """Deterministic calculations. Durations represent observed spans, not completion."""
 from collections import Counter, defaultdict
+from datetime import UTC
 from itertools import pairwise
 from statistics import mean
 
@@ -48,11 +49,13 @@ def calculate(cases: list[Case]):
     nodes = Counter()
     categories = defaultdict(list)
     organizations = defaultdict(list)
+    start_dates = Counter()
     durations = []
     rework = 0
     findings = []
     for case in cases:
         ordered = case.ordered
+        start_dates[ordered[0].timestamp.astimezone(UTC).date().isoformat()] += 1
         sequence = tuple(event.activity for event in ordered)
         variants[sequence] += 1
         nodes.update(sequence)
@@ -81,4 +84,5 @@ def calculate(cases: list[Case]):
             "variants": [{"activities": list(key), "count": count}
                          for key, count in sorted(variants.items(), key=lambda row: (-row[1], row[0]))],
             "categories": compare(categories), "organizations": compare(organizations), "findings": findings,
+            "start_dates": [{"date": date, "items": count} for date, count in sorted(start_dates.items())],
             "interpretation": "Purchase-order item traces. Observed spans are not confirmed completion; transition gaps are not causal evidence. Findings are screening heuristics."}

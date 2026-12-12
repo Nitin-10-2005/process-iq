@@ -73,6 +73,16 @@ def list_workflows(actor):
         return rows(connection, "SELECT * FROM workflows WHERE owner_id=:user OR (:role IN ('manager','admin') AND status<>'draft') ORDER BY created_at DESC LIMIT 100", {'user': actor.user_id, 'role': actor.role})
 
 
+def pending_approvals(actor):
+    require_role(actor, {'analyst', 'manager', 'admin'})
+    with engine().connect() as connection:
+        return one(connection, """
+            SELECT count(*) AS pending
+            FROM workflows
+            WHERE status='pending_approval' AND (owner_id=:user OR :role IN ('manager','admin'))
+        """, {'user': actor.user_id, 'role': actor.role})
+
+
 def history(actor, identifier):
     read(actor, identifier)
     with engine().connect() as connection:

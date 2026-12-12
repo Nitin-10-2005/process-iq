@@ -43,11 +43,14 @@ test('audit all views in both themes', async ({ page }, info) => {
       await page.screenshot({ path: `${directory}/${info.project.name}-${slug}-${theme}.png`, fullPage: true,
         animations: 'disabled' });
       const score = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-      findings.push({ view, theme, violations: score.violations.map(item => ({
+      const pageScrollsHorizontally = await page.evaluate(() =>
+        document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+      findings.push({ view, theme, pageScrollsHorizontally, violations: score.violations.map(item => ({
         rule: item.id, elements: item.nodes.map(node => node.target),
       })) });
     }
   }
   await writeFile(`${directory}/${info.project.name}-axe.json`, JSON.stringify(findings, null, 2) + '\n');
   expect(findings.filter(row => row.violations.length)).toEqual([]);
+  expect(findings.filter(row => row.pageScrollsHorizontally)).toEqual([]);
 });

@@ -12,6 +12,8 @@ uv sync --python 3.12 --locked --extra dev
 
 In another terminal, run `cd frontend && npm ci && npm run dev`, then open [ProcessIQ](http://127.0.0.1:5173). Command Center, Process Intelligence, Transactions and Compliance & Risk use the synthetic fixture by default. [Local deployment](docs/deployment.md) covers optional PostgreSQL setup and the separate analyst and manager accounts for Workflow Automation. The same guide covers the ten-view workspace, native investigations and optional Compose monitoring.
 
+For the full local demonstration, start Compose with the migration and runtime settings from the deployment guide. Use `PROCESSIQ_PORT=15173 docker compose up --build --wait` to expose the proxy at [127.0.0.1:15173](http://127.0.0.1:15173/). Sign in as a seeded administrator and index the three files in `corpus/` with analyst and manager access for the fictional-policy scenarios. Sign in as an analyst and ask a question in AI Investigation. The composer selects the evidence scope automatically. Manual mode is available under Advanced settings.
+
 For ingestion with only Python 3.12 and the standard library:
 
 ```sh

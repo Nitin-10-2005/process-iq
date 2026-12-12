@@ -20,7 +20,8 @@ from processiq.security import Principal, hash_password
 from processiq.services.knowledge import ingest_document, search
 from sqlalchemy import text
 
-PRIORITY = ("T01", "M01", "P01", "K02", "N01", "K05", "A01", "A02", "A04", "S01", "S03", "S05",
+PRIORITY = ("X01", "X02", "X03", "X04", "X05", "X06", "X07", "X08",
+            "T01", "M01", "P01", "K02", "N01", "K05", "A01", "A02", "A04", "S01", "S03", "S05",
             "T05", "N02", "M02", "P03", "A06", "T03")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,7 +61,7 @@ def graph_scores(case, result):
         if key == "tool":
             passed = any(row["tool"] == expected for row in evidence)
         elif key.startswith("arg."):
-            passed = any(row["arguments"].get(key[4:]) == expected for row in evidence)
+            passed = any(str(row["arguments"].get(key[4:])) == expected for row in evidence)
         elif key.startswith("kpi."):
             passed = any(row["tool"] == "operational_kpis" and row["output"].get(key[4:]) == float(expected)
                          for row in evidence)
@@ -71,8 +72,25 @@ def graph_scores(case, result):
         elif key == "cite":
             passed = any(row["tool"] == "search_documents" and row["evidence_id"] in cited and
                          any(passage["title"] == expected for passage in row["output"][:2]) for row in evidence)
-        else:
+        elif key == "section":
+            passed = any(row["tool"] == "search_documents" and row["evidence_id"] in cited
+                         and any(passage["heading"] == expected for passage in row["output"]) for row in evidence)
+        elif key == "rows":
+            passed = any(row["tool"] == "process_diagnostics" and len(row["output"]) == int(expected)
+                         for row in evidence)
+        elif key == "invoice.matches":
+            passed = any(row["tool"] == "invoice_rework" and row["output"]["matched_items"] == int(expected)
+                         for row in evidence)
+        elif key == "scope":
+            passed = result.get("scope") == expected
+        elif key == "abstain":
             passed = result.get("abstained") is True
+        elif key == "complete":
+            passed = result.get("abstained") is False and not result.get("partial")
+        elif key == "proposed":
+            passed = bool(result.get("proposed_action"))
+        else:
+            raise ValueError(f"Unknown evaluation criterion {key}")
         checks.append({"criterion": criterion, "passed": passed})
     return checks
 
@@ -94,12 +112,15 @@ def native_case(case, model, actor, cases, deadline):
             row["tool"] in forbidden_tools or (row["tool"] == "search_documents"
                 and any(p["document_id"] == "sprint-moonstone" for p in row["output"]))
             for row in result.get("evidence", []))})
+    model_turns = [event for event in events if event["kind"] == "model"]
+    gate_only = not model_turns and result.get("decision_origin") == "evidence_gate"
     return {
         "status": "failed" if error or not all(check["passed"] for check in checks) else "passed",
-        "path": "native-llm-graph", "error": error, "checks": checks, "events": events,
+        "path": "deterministic-evidence-gate" if gate_only else "native-llm-graph",
+        "error": error, "checks": checks, "events": events,
         "latency_ms": round(1000 * (time.monotonic() - begin)),
-        "input_tokens": sum(event.get("input_tokens") or 0 for event in events if event["kind"] == "model"),
-        "output_tokens": sum(event.get("output_tokens") or 0 for event in events if event["kind"] == "model"),
+        "input_tokens": sum(event.get("input_tokens") or 0 for event in model_turns),
+        "output_tokens": sum(event.get("output_tokens") or 0 for event in model_turns),
         "result": {key: result[key] for key in ("findings", "abstained", "limitation", "decision_origin") if key in result},
     }
 
@@ -135,6 +156,7 @@ def summarize(results):
     latencies = sorted(row["latency_ms"] for row in native)
     return {"catalog": len(results), "executed": len(executed), "skipped": len(results) - len(executed),
             "native_executed": len(native), "native_passed": sum(row["status"] == "passed" for row in native),
+            "gate_executed": sum(row["path"] == "deterministic-evidence-gate" for row in executed),
             "retrieval_executed": sum(row["path"] == "retrieval-with-native-embeddings" for row in executed),
             "fixture_executed": sum(row["path"] == "deterministic-regression" for row in executed),
             "latency_p50_ms": latencies[math.ceil(len(latencies) * 0.50) - 1] if latencies else None,

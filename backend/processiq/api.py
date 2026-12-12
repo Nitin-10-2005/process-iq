@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date
 from pathlib import Path
 from time import monotonic
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -135,9 +136,18 @@ def analytics(category: str | None = None, company: str | None = None,
 @app.get("/api/v1/cases", dependencies=[Depends(analytics_access)])
 def search_cases(q: str = Query("", max_length=120), category: str | None = None,
                  company: str | None = None, start: date | None = None, end: date | None = None,
-                 offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
+                 activity: str | None = Query(None, max_length=300),
+                 offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+                 sort: Literal["source", "case_id", "event_count", "observed_hours", "finding_count"] = "source",
+                 descending: bool = False):
     search = q.casefold()
-    matches = [case for case in select_cases(category, company, start, end) if search in case.case_id.casefold()]
+    matches = [case for case in select_cases(category, company, start, end)
+               if search in case.case_id.casefold()
+               and (activity is None or any(event.activity == activity for event in case.events))]
+    if sort != "source":
+        summaries = [case_summary(case) for case in matches]
+        summaries.sort(key=lambda case: (case[sort], case["case_id"]), reverse=descending)
+        return {"total": len(matches), "items": summaries[offset:offset + limit]}
     return {"total": len(matches), "items": [case_summary(case) for case in matches[offset:offset + limit]]}
 
 

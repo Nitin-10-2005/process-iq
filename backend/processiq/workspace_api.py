@@ -103,6 +103,11 @@ def workflows(actor: Actor):
     return workflow_store.list_workflows(actor)
 
 
+@router.get("/workflows/summary")
+def workflow_summary(actor: Actor):
+    return workflow_store.pending_approvals(actor)
+
+
 @router.post("/workflow-triggers/screening", dependencies=[SameOrigin])
 def screening_trigger(request: Request, actor: Actor, offset: Annotated[int, Query(ge=0)] = 0):
     dataset = request.app.state.meta["dataset"]

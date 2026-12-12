@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
+from .ai.agent import Mode
 from .services import investigations, sessions
 from .workspace_api import COOKIE, Actor, Input, Nonempty, SameOrigin
 
@@ -18,8 +19,9 @@ router = APIRouter(prefix="/api/v1")
 
 class Investigation(Input):
     question: Nonempty = Field(max_length=1000)
-    mode: Literal["combined", "analytics", "policy"] = "combined"
+    mode: Mode = "auto"
     idempotency_key: UUID
+    parent_investigation_id: UUID | None = None
 
 
 @router.post("/investigations", status_code=202, dependencies=[SameOrigin])
@@ -28,7 +30,10 @@ def create(payload: Investigation, actor: Actor, request: Request):
         raise HTTPException(503, "Start the local investigation worker")
     try:
         return investigations.create(actor, payload.question, payload.mode, request.app.state.meta["dataset"],
-                                     str(payload.idempotency_key))
+                                     str(payload.idempotency_key),
+                                     payload.parent_investigation_id.hex if payload.parent_investigation_id else None)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -42,6 +47,14 @@ def listing(actor: Actor):
 def detail(identifier: UUID, actor: Actor):
     try:
         return investigations.get_run(actor, identifier.hex)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/investigations/{identifier}/workflows")
+def linked_workflows(identifier: UUID, actor: Actor):
+    try:
+        return investigations.linked_workflows(actor, identifier.hex)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
 

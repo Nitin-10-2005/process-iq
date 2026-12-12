@@ -46,7 +46,7 @@ function availableActions(actor: Actor, workflow: Workflow): Action[] {
 }
 
 export function Workflows({ linked }: { linked?: LinkedDraft }) {
-  return <WorkspaceAccess title="Sign in to review workflows">
+  return <WorkspaceAccess>
     {actor => <WorkflowQueue actor={actor} linked={linked} />}
   </WorkspaceAccess>;
 }
@@ -72,6 +72,7 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
   const [triggerFeedback, setTriggerFeedback] = useState('');
   const [nextTriggerBatch, setNextTriggerBatch] = useState<number | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState('');
   const pendingDraft = useRef<{ signature: string; key: string } | null>(null);
   const pendingDecision = useRef<{ signature: string; key: string } | null>(null);
   const templates = useQuery({ queryKey: ['workflow-templates'], queryFn: () => request<Record<string, string>>('workflow-templates'), enabled: !!actor });
@@ -124,6 +125,7 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
       });
       pendingDecision.current = null;
       await client.invalidateQueries({ queryKey: ['workflow-history'] });
+      await client.invalidateQueries({ queryKey: ['workflow-summary'] });
       await records.refetch();
     });
   }
@@ -169,12 +171,20 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
     <section className="panel">
       <div className="panel-heading">
         <h2>Workflow queue</h2>
-        <button className="secondary" onClick={() => void records.refetch()} disabled={records.isFetching}>Refresh queue</button>
+        <div className="workflow-actions queue-filters">
+          <select value={statusFilter} aria-label="Filter workflow status" onChange={event => setStatusFilter(event.target.value)}>
+            <option value="">All statuses</option>
+            {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <button className="secondary" onClick={() => void records.refetch()} disabled={records.isFetching}>Refresh queue</button>
+        </div>
       </div>
       {records.isPending && <p role="status">Loading workflows…</p>}
       {records.isError && <p role="alert" className="notice error">{records.error.message}</p>}
       {records.data?.length === 0 && <p>No workflows available.</p>}
-      {records.data?.map(workflow => <article className="workflow-record" key={workflow.id}>
+      {!!records.data?.length && statusFilter && !records.data.some(workflow => workflow.status === statusFilter) &&
+        <p>No loaded proposals match this status.</p>}
+      {records.data?.filter(workflow => !statusFilter || workflow.status === statusFilter).map(workflow => <article className="workflow-record" key={workflow.id}>
         <div className="workflow-toolbar">
           <h3>{workflow.case_id} · {templates.data?.[workflow.template] ?? workflow.template}</h3>
           <span className="tag">{statuses[workflow.status]}</span>

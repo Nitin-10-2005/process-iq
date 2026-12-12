@@ -18,8 +18,10 @@ def record_event(connection, identifier, kind, payload):
     """), {"id": identifier, "kind": kind, "payload": json.dumps(payload, default=str)})
 
 
-def create(actor, question, mode, dataset, key):
+def create(actor, question, mode, dataset, key, parent=None):
     config = {"mode": mode, "dataset": dataset}
+    if parent:
+        config["parent_investigation_id"] = parent
     with engine().begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:owner))"), {"owner": actor.user_id})
         prior = one(connection, """
@@ -29,6 +31,10 @@ def create(actor, question, mode, dataset, key):
             if prior["question"] != question or prior["config"] != config:
                 raise ValueError("Request key belongs to a different investigation")
             return prior
+        if parent:
+            source = lookup(connection, parent, actor.user_id)
+            if source["status"] != "completed" or source["config"]["dataset"] != dataset:
+                raise ValueError("The source investigation must be completed on this dataset")
         active = one(connection, """
             SELECT count(*) AS n FROM agent_runs WHERE owner_id=:owner AND status IN ('queued','running')
         """, {"owner": actor.user_id})
@@ -41,7 +47,9 @@ def create(actor, question, mode, dataset, key):
         """), {"id": identifier, "owner": actor.user_id, "question": question,
                "config": json.dumps(config), "key": key})
         record_event(connection, identifier, "queued", {"attempt": 1})
-        audit(connection, actor, "investigation.queued", identifier, {"mode": mode})
+        audit(connection, actor, "investigation.queued", identifier, {
+            "mode": mode, "parent_investigation_id": parent,
+        })
     return {"id": identifier, "status": "queued", "question": question, "config": config}
 
 
@@ -129,7 +137,7 @@ def command(actor, identifier, action):
 def workflow_link(actor, identifier, case_id, dataset):
     run = get_run(actor, identifier)
     result = run["result"]
-    if run["status"] != "completed" or not result or result["abstained"]:
+    if run["status"] != "completed" or not result or result["abstained"] or result.get("partial"):
         raise ValueError("A completed investigation with accessible findings is required")
     if run["config"]["dataset"] != dataset or not any(
         row["tool"] in {"case_timeline", "compliance_checks"} and row["arguments"].get("case_id") == case_id
@@ -137,3 +145,14 @@ def workflow_link(actor, identifier, case_id, dataset):
     ):
         raise ValueError("The investigation must support this item and dataset")
     return {"id": identifier, "attempt": run["attempt"], "citations": evidence_citations(result)}
+
+
+def linked_workflows(actor, identifier):
+    with engine().connect() as connection:
+        lookup(connection, identifier, actor.user_id)
+        return rows(connection, """
+            SELECT id,status,created_at
+            FROM workflows
+            WHERE owner_id=:owner AND evidence #>> '{investigation,id}'=:id
+            ORDER BY created_at DESC,id LIMIT 50
+        """, {"id": identifier, "owner": actor.user_id})
