@@ -2,6 +2,8 @@ name: Verify ProcessIQ
 on: [push, pull_request]
 permissions:
   contents: read
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -36,6 +38,18 @@ jobs:
           .venv/bin/ruff check backend scripts
           .venv/bin/alembic upgrade head
           .venv/bin/python -m pytest -q
+      - name: Reproduce the synthetic analytics demo
+        run: |
+          .venv/bin/python -m processiq.cli data/fixtures/procurement.xes --provenance synthetic --output "${RUNNER_TEMP}/processiq-demo" --json-only
+          .venv/bin/python - <<'PY'
+          import json, os
+          from pathlib import Path
+          file = Path(os.environ["RUNNER_TEMP"]) / "processiq-demo/manifest.json"
+          manifest = json.loads(file.read_text())
+          assert manifest["provenance"] == "synthetic"
+          assert manifest["analytics"]["kpis"]["cases"] == 36
+          assert manifest["analytics"]["kpis"]["events"] == 146
+          PY
       - run: |
           uv export --locked --no-dev --no-emit-project -o "${RUNNER_TEMP}/processiq-requirements.txt" >/dev/null
           .venv/bin/pip-audit --strict --disable-pip --require-hashes -r "${RUNNER_TEMP}/processiq-requirements.txt"
@@ -45,30 +59,47 @@ jobs:
       - working-directory: frontend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:processiq-ci-postgres-fixture@127.0.0.1:5432/processiq_test
+          PROCESSIQ_E2E_AUDIT: "1"
         run: |
           npm ci
           npm run lint
           npm audit --audit-level=high
           npx playwright install --with-deps chromium
           npm run test:e2e -- --workers=1
-  security:
+  source-security:
     runs-on: ubuntu-latest
-    env:
-      TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: |
+          python3 scripts/audit_history.py
           docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners secret --exit-code 1 --skip-dirs /repo/.git /repo
           docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /repo
-      - run: |
-          docker build --target backend -t processiq-ci-api .
-          docker build --target web -t processiq-ci-web .
-          mkdir "${RUNNER_TEMP}/processiq-images"
-          docker save -o "${RUNNER_TEMP}/processiq-images/api.tar" processiq-ci-api
-          docker save -o "${RUNNER_TEMP}/processiq-images/web.tar" processiq-ci-web
-          for image in api web; do
-            docker run --rm -v "${RUNNER_TEMP}/processiq-images:/images:ro" "$TRIVY_IMAGE" image \
-              --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input "/images/$image.tar"
+      - name: Scan all reachable commit trees for secrets
+        run: |
+          mkdir "${RUNNER_TEMP}/processiq-history"
+          for commit in $(git rev-list --all); do
+            mkdir "${RUNNER_TEMP}/processiq-history/$commit"
+            git archive "$commit" | tar -x -C "${RUNNER_TEMP}/processiq-history/$commit"
           done
+          docker run --rm -v "${RUNNER_TEMP}/processiq-history:/history:ro" "$TRIVY_IMAGE" fs --scanners secret --exit-code 1 /history
+  image-security:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [backend, web]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          docker build --target "$TARGET" -t processiq-ci-image .
+          mkdir "${RUNNER_TEMP}/processiq-images"
+          docker save -o "${RUNNER_TEMP}/processiq-images/image.tar" processiq-ci-image
+          docker run --rm -v "${RUNNER_TEMP}/processiq-images:/images:ro" "$TRIVY_IMAGE" image \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /images/image.tar
