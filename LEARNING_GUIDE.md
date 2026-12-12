@@ -20,3 +20,56 @@ flowchart LR
   D --> H[Independent manager review]
   H --> S[Local simulation and append-only audit]
 ```
+
+## Read the important code in place
+
+| Path | What to trace |
+|---|---|
+| [ingestion.py](backend/processiq/ingestion.py) | The XES streaming parser, timestamp normalization and deterministic case selection. Notice that ordering and sampling happen at case granularity. |
+| [analytics.py](backend/processiq/analytics.py) | The adjacent-event iteration and percentile interpolation. Read the screen rules with the synthetic fixture open. |
+| [agent.py](backend/processiq/ai/agent.py) | The graph nodes and conditional edges for proposal, tool execution and final evidence-backed composition. Read the retry predicates with their deterministic protocol tests. |
+| [tools.py](backend/processiq/ai/tools.py) | Pydantic schemas document data types for the model. The execution function applies its own allowlist, role check and validation. |
+| [knowledge.py](backend/processiq/services/knowledge.py) | Parameterized PostgreSQL queries, source version checks, ACLs and fusion of two rankings. |
+| [workflow_store.py](backend/processiq/services/workflow_store.py) | `SELECT … FOR UPDATE`, concurrent revision checks, replay of an idempotency response and append-only audit. |
+| [investigations.tsx](frontend/src/investigations.tsx) | Query caching, EventSource lifecycle, exact item measurements and citation inspection. |
+| [verify.yml](.github/workflows/verify.yml) | Isolation of the paid-service-free test job and the strict security job. |
+
+### Two short code readings
+
+The analytics module constructs adjacent pairs directly.
+
+```python
+for left, right in pairwise(ordered):
+    edges[(left.activity, right.activity)].append(
+        (right.timestamp - left.timestamp).total_seconds() / 3600)
+```
+
+`pairwise` never combines separate traces. The edge count measures repeated occurrences of the same ordered pair and supports both mean and tail gap statistics. Item count, case count and transition count answer different procurement questions.
+
+The graph uses conditional edges and a separate final node.
+
+```python
+graph.add_conditional_edges("model", route_after_model)
+graph.add_conditional_edges("tools", route_after_tools)
+graph.add_edge("final", END)
+```
+
+Inspect how an Ollama turn contributes validated evidence before the response model can cite it. A retry changes the prompt and tracks its own attempt; it never adds an approval capability.
+
+### Interview questions
+
+1. Why is hashing case IDs before sampling preferable to sampling individual XES events for process discovery?
+2. Where is a correlation between a long transition and a supplier handed off to human review?
+3. When a document version changes, how does a historical citation remain stable while access is rechecked?
+4. How would you distinguish a retrieve failure, a wrong tool argument and an unsupported numerical claim in the benchmark?
+5. Why is a row lock needed in addition to an idempotency key? What should happen if two managers act at the same time?
+6. What does an SSE cursor guarantee after reconnecting? What state belongs in the database instead of the browser?
+7. How can a synthetic demonstration pass while the container security gate remains red?
+
+### Practical exercises
+
+- Generate or inspect the synthetic trace and calculate one transition gap by hand. Check the result against the API and Parquet row count.
+- Pick a case from [the benchmark catalog](evaluation/sprint-cases.tsv). Compare the model-selected arguments with the expected criterion, then trace the value through the evidence panel.
+- Run lexical and hybrid search for the same fictional policy. Explain differences using the passage text and document rank.
+- As an analyst, draft a simulation and then attempt to approve your own draft. Repeat as an independent manager and inspect the audit row and stream trace.
+- Restore a disposable database from the custom-format backup and verify counts, citations and append-only behavior.

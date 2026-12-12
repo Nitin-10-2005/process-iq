@@ -108,3 +108,25 @@ PYTHONPATH=backend PROCESSIQ_AGENT_WORKER=1 \
 ```
 
 Provide `DATABASE_URL` for a fresh migrated test database with LangGraph checkpoints. See the release audit for executed security checks and outstanding findings.
+
+## Release sprint checks
+
+The final runtime image uses pinned Ubuntu 24.04 and Python 3.12. The proxy uses the pinned upstream Nginx unprivileged 1.30.9 image. The installer runs in the build stage, and the API still runs as UID 10001. [Container security](container-security.md) records the strict scan and original affected packages.
+
+Use the hosted workflow for clean-checkout backend, synthetic-demo, lint, browser, source/history and image tests. Native Ollama evidence is measured on a separately provisioned local host without hosted model inference.
+
+```sh
+PYTHONPATH=backend .venv/bin/python scripts/evaluate_sprint.py \
+  --native-limit 12 --seconds 480 --fixtures --persist --output /tmp/processiq-evaluation.json
+```
+
+The benchmark expects a disposable migrated database. The optional deterministic tests require `PROCESSIQ_TEST_DATABASE_URL`. It writes completed rows incrementally, and the report distinguishes skipped cases, native graph scoring, retrieval with native embeddings and deterministic fixture results.
+
+To run the native browser scenario, configure the three fixture accounts and the Compose proxy URL, then select only the dedicated test.
+
+```sh
+cd frontend
+npm run test:e2e -- --project=desktop native-investigation.spec.ts
+```
+
+Set `PROCESSIQ_E2E_NATIVE_URL`, `PROCESSIQ_E2E_ANALYST`, `PROCESSIQ_E2E_MANAGER`, `PROCESSIQ_E2E_ADMIN` and `PROCESSIQ_E2E_PASSWORD` in the test environment. Live investigation events and curated benchmark JSON identify the evaluated model and prompt version. Worker log messages contain structured event type, attempt, stage, stop reason and token counts. They omit questions, document bodies and credentials.

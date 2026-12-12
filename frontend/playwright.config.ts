@@ -1,9 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
+const externalWorkspace = process.env.PROCESSIQ_E2E_BASE_URL ?? process.env.PROCESSIQ_E2E_NATIVE_URL;
+
 export default defineConfig({
   testDir: './tests',
-  use: { baseURL: 'http://127.0.0.1:5173', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
-  webServer: [
+  use: { baseURL: externalWorkspace ?? 'http://127.0.0.1:5173', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  webServer: externalWorkspace ? undefined : [
     {
       command: '../.venv/bin/uvicorn processiq.api:app --app-dir ../backend --host 127.0.0.1 --port 8000',
       url: 'http://127.0.0.1:8000/api/v1/readiness',

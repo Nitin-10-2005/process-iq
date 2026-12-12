@@ -63,3 +63,42 @@
 .workspace-private .workflow-form :is(input, select, textarea):focus-visible { outline: 2px solid var(--accent); }
 .workspace-private h2 { font-size: 1rem; }
 .workspace-private .workflow-record:first-of-type { border-top: 0; }
+
+:root { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+.workspace { margin: 2rem 0 .8rem; padding: 0 .55rem .75rem; border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: .76rem; font-weight: 650; letter-spacing: .01em; }
+.sidebar nav { scrollbar-width: thin; }
+.nav svg { flex: 0 0 auto; }
+.page-heading { min-height: 2.75rem; margin-bottom: 1rem; }
+h1 { line-height: 1.2; }
+.panel-heading h2 { font-size: 1rem; letter-spacing: -.015em; }
+.panel-heading p, .comparison > div > div { font-size: .75rem; }
+.table-scroll table { font-size: .75rem; }
+.table-scroll th { font-size: .68rem; }
+.metric strong, .table-scroll td { font-variant-numeric: tabular-nums; }
+.process-filters, .map-controls { padding: 0 1.25rem 1rem; display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.process-filters label, .map-controls label { flex: 1 1 8.5rem; max-width: 15rem; }
+.process-filters input, .process-filters select, .map-controls select { width: 100%; min-height: 2.25rem; font-weight: 400; }
+.map-controls { border-bottom: 1px solid var(--line); }
+.map-empty { margin: 1rem; }
+.search-input:focus-within, .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+tr:hover td { background: var(--bg); }
+[data-theme="dark"] .error { color: #ffb0b7; }
+
+@media (max-width: 700px) {
+  .sidebar { padding: .8rem 1rem .3rem; }
+  .sidebar nav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; margin: .65rem -.2rem 0; padding: 0 .2rem .28rem; }
+  .sidebar .nav { flex: 0 0 auto; font-size: .73rem; min-height: 2.45rem; padding-inline: .65rem; }
+  .sidebar .nav:focus-visible { outline-offset: -2px; }
+  .panel-heading { gap: .75rem; padding: 1rem; }
+  .process-filters, .map-controls { padding-inline: 1rem; }
+  .table-scroll th, .table-scroll td { padding-inline: .75rem; }
+  .page-heading { min-height: 2rem; }
+}
+
+.evaluation-summary { display: grid; gap: .75rem; margin: .9rem 0; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.evaluation-summary div { padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .5rem; }
+.evaluation-summary dt { color: var(--muted); font-size: .73rem; }
+.evaluation-summary dd { margin: .25rem 0 0; font-size: 1.1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.benchmark-error { white-space: normal; display: inline-block; max-width: 15rem; vertical-align: middle; }

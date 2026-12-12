@@ -16,7 +16,11 @@ from processiq.metrics import RUN_OUTCOMES, instrument_event
 from processiq.security import Principal
 from processiq.services.investigations import record_event
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error").getChild("processiq.worker")
+
+
+def log_execution(identifier, attempt, kind, fields):
+    logger.info("%s", json.dumps({"event": kind, "investigation_id": identifier, "attempt": attempt, **fields}))
 
 
 def checkpoint_url(variable="DATABASE_URL"):
@@ -38,6 +42,7 @@ def finish(job, status, result=None, error=None):
             record_event(connection, job["id"], changed["status"], {"attempt": job["attempt"], "error": error})
     if changed:
         RUN_OUTCOMES.labels(changed["status"]).inc()
+        log_execution(job["id"], job["attempt"], "investigation.finished", {"status": changed["status"]})
 
 
 def run_job(job, cases, dataset, stop):
@@ -50,6 +55,11 @@ def run_job(job, cases, dataset, stop):
                 record_event(connection, job["id"], kind, {**payload, "attempt": job["attempt"]})
         if changed.rowcount:
             instrument_event(kind, payload)
+            if kind == "model":
+                log_execution(job["id"], job["attempt"], "investigation.model_turn", {
+                    key: payload.get(key) for key in ("stage", "model", "latency_ms", "input_tokens",
+                                                      "output_tokens", "done_reason")
+                })
 
     def cancelled():
         if stop.is_set():

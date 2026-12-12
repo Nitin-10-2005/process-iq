@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 RESTRICTED_PARTS = {".venv", ".tools", ".uv-cache", ".npm-cache", "node_modules", "dist",
                     "test-results", "__pycache__", "playwright-report"}
 RESTRICTED_SUFFIXES = {".gguf", ".safetensors", ".pt", ".pth", ".onnx", ".parquet", ".dump",
-                       ".pem", ".key", ".zip", ".tar", ".png"}
+                       ".pem", ".key", ".zip", ".tar", ".png", ".whl", ".tsbuildinfo", ".log"}
 
 
 def git(*arguments):
@@ -30,8 +30,11 @@ def main():
             if (kind != "blob" or size == "-" or int(size) > 5 * 1024**2
                     or RESTRICTED_PARTS.intersection(candidate.parts)
                     or candidate.parts[:2] in {("data", "raw"), ("data", "processed")}
+                    or candidate.name == ".env"
+                    or candidate.name.startswith(".env.")
                     or suffix in RESTRICTED_SUFFIXES
-                    or suffix == ".xes" and path != "data/fixtures/procurement.xes"):
+                    or candidate.name.casefold().endswith((".xes", ".xes.gz"))
+                    and path != "data/fixtures/procurement.xes"):
                 restricted.append((commit[:12], path, size))
     print(f"Audited {len(commits)} reachable commits and {len(tracked)} distinct paths.")
     if restricted:

@@ -33,19 +33,32 @@ class Citation(Arguments):
     citation: str = Field(min_length=1, max_length=200)
 
 TOOLS = {
-    'search_cases': (SearchCases, 'Find procurement item IDs by substring.'),
-    'case_timeline': (CaseID, 'Read complete recorded event history for an item.'),
-    'operational_kpis': (KPIs, 'Calculate deterministic counts, observed duration percentiles and repetition counts.'),
-    'process_diagnostics': (Diagnostics, 'Read observed transition gaps, variants or repeated activities. Association is not causation.'),
-    'compliance_checks': (CaseID, 'Screen a case for evidence/order/repetition findings, requiring human review.'),
+    'search_cases': (SearchCases, 'Find item IDs by substring when an exact item ID is unknown.'),
+    'case_timeline': (CaseID, 'Read the recorded event timeline for one exact item ID.'),
+    'operational_kpis': (KPIs, 'Read exact case and event counts, percentiles and review totals, optionally for a category.'),
+    'process_diagnostics': (Diagnostics, 'Rank transition gaps, process variants or items with repeated activities.'),
+    'compliance_checks': (CaseID, 'Screen one item for missing invoice evidence, ordering or repeated activities.'),
     'search_documents': (Documents, 'Retrieve fictional procurement policies with authorized stable citations.'),
-    'inspect_citation': (Citation, 'Read a cited source passage with independently enforced access control.'),
+    'inspect_citation': (Citation, 'Read one authorized policy passage by exact citation ID.'),
 }
 
-def tool_schemas(names=None):
-    return [{'type': 'function', 'function': {'name': name, 'description': description,
-            'parameters': model.model_json_schema()}} for name, (model, description) in TOOLS.items()
-            if names is None or name in names]
+def tool_schemas(names=None, *, documented=False):
+    result = []
+    for name, (model, description) in TOOLS.items():
+        if names is not None and name not in names:
+            continue
+        parameters = model.model_json_schema()
+        if not documented:
+            parameters.pop("title", None)
+            for prop in parameters.get("properties", {}).values():
+                prop.pop("title", None)
+        result.append({'type': 'function', 'function': {'name': name, 'description': description,
+                       'parameters': parameters}})
+    return result
+
+
+class MissingItem(LookupError):
+    pass
 
 def execute_tool(name, arguments, actor, cases):
     require_role(actor, {'analyst', 'manager', 'admin'})
@@ -57,7 +70,7 @@ def execute_tool(name, arguments, actor, cases):
     if name in {'case_timeline', 'compliance_checks'}:
         case = cases.get(args.case_id)
         if not case:
-            raise ValueError('Case not found')
+            raise MissingItem('Case not found')
         if name == 'compliance_checks':
             return {'case_id': case.case_id, 'findings': compliance(case)}
         return {**case_summary(case), 'events': [{'activity': e.activity, 'timestamp': e.timestamp.isoformat()} for e in case.ordered]}

@@ -10,6 +10,11 @@ type Document = { id: string; title: string; owner_id: string; allowed_roles: st
 type Version = { version: number; filename: string; checksum: string; embedding_model: string };
 type Evaluation = { id: string; kind: string; config: Record<string, string>; created_at: string; results: {
   provider?: string; dataset?: string; end_to_end?: { status: string };
+  summary?: { catalog: number; executed: number; skipped: number; native_executed: number; native_passed: number;
+    retrieval_executed: number; fixture_executed: number; latency_p50_ms: number | null; latency_p95_ms: number | null;
+    input_tokens: number; output_tokens: number };
+  results?: Record<string, { id: string; category: string; status: string; path?: string; latency_ms?: number;
+    input_tokens?: number; output_tokens?: number; error?: string | null }>;
   knowledge?: { queries: Array<{ question: string; expected_document: string; hybrid: { recall_at_k: number; mrr: number } }> };
   runs?: Array<{ id: string; question: string; status: string; error: string | null;
     tool_selection_passed?: boolean; citation_passed?: boolean; numerical_accuracy_passed?: boolean }>;
@@ -143,8 +148,23 @@ function EvaluationResults({ actor }: { actor: Actor }) {
       <div className="workflow-toolbar"><h3>{measurement.config.provider ?? measurement.kind}</h3>
         <time dateTime={measurement.created_at}>{new Date(measurement.created_at).toLocaleString()}</time></div>
       <p>{measurement.results.dataset}</p>
+      {measurement.results.summary && <dl className="evaluation-summary">
+        <div><dt>Cases executed</dt><dd>{measurement.results.summary.executed} / {measurement.results.summary.catalog}</dd></div>
+        <div><dt>Native graph passed</dt><dd>{measurement.results.summary.native_passed} / {measurement.results.summary.native_executed}</dd></div>
+        <div><dt>Native p95</dt><dd>{measurement.results.summary.latency_p95_ms === null ? 'Pending' :
+          `${(measurement.results.summary.latency_p95_ms / 1000).toFixed(1)} s`}</dd></div>
+        <div><dt>Output tokens</dt><dd>{measurement.results.summary.output_tokens.toLocaleString()}</dd></div>
+      </dl>}
       {measurement.results.end_to_end && <p>Human-approved workflow · {measurement.results.end_to_end.status}</p>}
       <details><summary>Retrieval and investigation results</summary>
+        {measurement.results.results && <div className="table-scroll" tabIndex={0} role="region" aria-label="Benchmark cases">
+          <table><thead><tr><th>Case</th><th>Category</th><th>Execution</th><th>Result</th><th>Latency</th></tr></thead>
+            <tbody>{Object.values(measurement.results.results).map(row => <tr key={row.id}>
+              <td>{row.id}</td><td>{row.category}</td><td>{row.path?.replaceAll('-', ' ') ?? '—'}</td>
+              <td><span className="tag">{row.status}</span>{row.error && <span className="benchmark-error"> {row.error}</span>}</td>
+              <td>{row.latency_ms === undefined ? '—' : `${(row.latency_ms / 1000).toFixed(1)} s`}</td>
+            </tr>)}</tbody></table>
+        </div>}
         {measurement.results.knowledge?.queries.map(row => <p key={row.question}>
           {row.question} · hybrid recall@3 {row.hybrid.recall_at_k} · MRR {row.hybrid.mrr}</p>)}
         {measurement.results.runs?.map(run => <div className="evidence-entry" key={run.id}>

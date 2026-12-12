@@ -17,6 +17,11 @@ test('analytics, search, timeline, risk and theme work against the real API',asy
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
  await page.getByRole('button',{name:'Process Intelligence',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Directly-follows network'})).toBeVisible();
+  await page.getByLabel('Minimum transitions').selectOption('25');
+  const transitions = page.getByRole('region', { name: 'Process transition table' });
+  await expect(transitions.getByRole('row')).toHaveCount(4);
+  await page.getByLabel('Focus activity').selectOption('Clear Invoice');
+  await expect(transitions.getByRole('row')).toHaveCount(2);
  await page.screenshot({path:`test-results/${testInfo.project.name}-process-dark.png`,fullPage:true});
 });
 

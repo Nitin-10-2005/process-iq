@@ -58,3 +58,46 @@ def test_truncation_is_retried_and_numerical_evidence_remains_deterministic():
     assert result["evidence"][0]["output"]["events"] == 146
     assert "146" not in fixture.requests[-1][0][-1]["content"]
     assert fixture.requests[0][1][0]["function"]["name"] == "operational_kpis"
+
+
+def test_unknown_evidence_reference_fails_after_one_retry():
+    invalid = {"message": {"content": '{"findings":[{"summary":"An item event was recorded.",'
+                          '"evidence_ids":["evidence-z"]}],"abstained":false,"limitation":"",'
+                          '"proposed_action":""}'}}
+    fixture = DeterministicFixture([call("case_timeline", {"case_id": "DEMO-0001"}), invalid, invalid])
+    graph = build_graph(fixture, Principal("fixture-user", "analyst"), fixture_cases())
+    with pytest.raises(InvestigationFailure, match="invalid structured answer"):
+        graph.invoke(initial_state("Show the timeline for DEMO-0001", "analytics"))
+    assert len(fixture.requests) == 3
+
+
+def test_missing_item_retry_preserves_feedback_and_abstains():
+    missing = call("case_timeline", {"case_id": "DEMO-9999"})
+    fixture = DeterministicFixture([missing, missing])
+    graph = build_graph(fixture, Principal("fixture-user", "analyst"), fixture_cases())
+    result = graph.invoke(initial_state("Show the timeline for DEMO-9999", "analytics"))["result"]
+    assert len(fixture.requests) == 2
+    assert "item was unavailable" in fixture.requests[1][0][-1]["content"]
+    assert result["abstained"] and result["decision_origin"] == "evidence_gate"
+    assert result["evidence"] == []
+
+
+def test_retry_transient_retrieval_failure_without_substituting_an_answer(monkeypatch):
+    from processiq.ai import tools
+    from processiq.ai.provider import ProviderError
+
+    failures = iter([True, False])
+
+    def retrieve(*args):
+        if next(failures):
+            raise ProviderError("local embedding unavailable")
+        return []
+
+    monkeypatch.setattr(tools, "search", retrieve)
+    invocation = call("search_documents", {"query": "missing policy"})
+    fixture = DeterministicFixture([invocation, invocation])
+    graph = build_graph(fixture, Principal("fixture-user", "analyst"), fixture_cases())
+    result = graph.invoke(initial_state("Find the missing policy", "policy"))["result"]
+    assert "local evidence service failed" in fixture.requests[1][0][-1]["content"]
+    assert result["decision_origin"] == "evidence_gate"
+    assert len(fixture.requests) == 2
