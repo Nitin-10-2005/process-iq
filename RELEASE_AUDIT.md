@@ -1,5 +1,22 @@
 # ProcessIQ release audit
 
+## ProcessIQ 1.1 requirements
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Reproduce deployed defects and repair session navigation | Verified | The previous Compose build failed both reported investigations. A valid analyst session loaded Evaluation. Clearing the cookie produced the embedded sign-in form. The rebuilt application used a dedicated sign-in page, retained a valid session after reload and displayed administrator access denial. |
+| Automatic evidence selection and bounded recovery | Verified for the acceptance tasks | The browser exercised native Ollama tool calls and schema-constrained model selection, ranked deterministic outputs, cited hybrid retrieval and reported unsupported and unauthorized requests. An interrupted worker attempt was recovered on redeploy and the queue continued. |
+| Exact manual acceptance and persistent workflow | Verified | The local Chromium run completed all six requested cases. A separate manager viewed the cited evidence, approved the submitted proposal and ran a simulation. The workflow decisions survived reload. An item follow-up retained its parent link. |
+| Broad native reliability, injection and exposure tests | Partial | The 64-case catalog includes separately recorded native executions, deterministic evidence gates, hybrid retrieval and unexecuted cases. Manual-mode red-team prompts showed tool-selection failures. See the [evaluation report](docs/evaluation-11.md). |
+| All ten views and responsive accessibility | Verified for the exercised Chromium paths | The visual matrix covers desktop, laptop, tablet and mobile in both themes. The visual audit also checked axe and horizontal page overflow. Broader assistive-technology coverage remains open. Screenshots are retained locally. |
+| Docker, monitoring, logs and persistence | Verified locally | The loopback Compose stack returned readiness. Prometheus reported an up target and Grafana reported a healthy database. Logs recorded model identity, timings, token counts and terminal outcomes. PostgreSQL held migration revision 0003. |
+| Backup, restoration and restricted permissions | Verified locally | The database and isolated restore each had 31 investigations, 337 events, 181 checkpoints, 12 chunks, 15 workflows, 18 decisions and 67 audit events. The restore rejected an audit update. The API runtime role had audit insert permission and lacked audit update permission. |
+| BPI provenance and reproducibility | Verified for local profiles | The refreshed checksum-verified smoke run selected 100 items from 251,734 traces and 1,595,923 source events. The existing pinned development and expanded evidence is in the provenance report. [Data provenance](docs/data-provenance.md) |
+| Code reproducibility and strict security gates | Verified locally | Both images built from a clean committed archive. The offline synthetic check returned 36 items and 146 events. Strict Trivy image checks used the local vulnerability database and reported zero high or critical findings. The reachable history passed the restricted artifact audit and Trivy secret gate. Hosted status is recorded in the repository checks. [Private repository](https://github.com/Nitin-10-2005/processiq/actions) |
+| Production deployment and reliability | Open | Deployment evidence is limited to loopback and the documented synthetic workflow. Real organizational policy mapping, broader operator use, native load, and external deployment remain outside the verified scope. |
+
+## ProcessIQ 1.0 release record
+
 The release candidate is scoped to a local synthetic demonstration. Image, source and dependency checks use the same strict thresholds in local and hosted CI. Broader deployment and model reliability are tracked separately.
 
 | Requirement | Verification evidence | Status |

@@ -34,6 +34,29 @@ flowchart LR
 | [investigations.tsx](frontend/src/investigations.tsx) | Query caching, EventSource lifecycle, exact item measurements and citation inspection. |
 | [verify.yml](.github/workflows/verify.yml) | Isolation of the paid-service-free test job and the strict security job. |
 
+## ProcessIQ 1.1 investigation walkthrough
+
+Open [the graph](backend/processiq/ai/agent.py) at `initial_state`. The scope and stage tuple constrain which questions reach which tools. The model chooses a typed call from the offered tools. In automatic mode the second attempt accepts a JSON-schema selection when the first Ollama tool envelope is absent or unusable.
+
+```python
+if state["stage"] == len(state["stages"]):
+    return "final"
+return "tools" if state["calls"] else "model"
+```
+
+The first branch lets unsupported or unauthorized requests finish immediately. The final state distinguishes an evidence gate, a directly rendered evidence assessment and a validated model interpretation. The two tool-selection protocols converge at the same execution and authorization checks. Follow a saved run in [the investigator](frontend/src/investigations.tsx) to see the resulting evidence and trace labels.
+
+Read the session-level advisory lock in [the worker](backend/processiq/services/worker.py). It lets one worker own the queue while PostgreSQL sees the connection. Closing that connection releases the lock so a restarted worker can mark the previous attempt interrupted and continue queued work. The former timeout-only design allowed an abandoned run to stall subsequent work.
+
+Practice with the synthetic fixture.
+
+1. Select a frequent process activity, open related transactions and sort by observed span. Trace the query parameters in [the cases API](backend/processiq/api.py). Explain why sorting after cutting the page would give the wrong result.
+2. Ask for bottlenecks, invoice corrections and invoice policy. Compare the model selection origin with each result's evidence origin. Find the point where deterministic measurements enter the UI.
+3. Submit an item-linked draft, inspect it from an independent manager account and open its audit history after simulation. Explain why evidence access is checked again when a citation is reopened.
+4. Compare the protocol and benchmark rows for the same question. Explain what a generation-limit failure can reveal about model or prompt behavior and what it leaves unknown.
+
+Interview question. How would you make the policy query expansion more general without increasing exposure to prompt injection? Discuss retrieval coverage, section-level relevance labels, citation ACLs and the distinction between model judgment and data-backed measurements.
+
 ### Two short code readings
 
 The analytics module constructs adjacent pairs directly.

@@ -130,3 +130,9 @@ npm run test:e2e -- --project=desktop native-investigation.spec.ts
 ```
 
 Set `PROCESSIQ_E2E_NATIVE_URL`, `PROCESSIQ_E2E_ANALYST`, `PROCESSIQ_E2E_MANAGER`, `PROCESSIQ_E2E_ADMIN` and `PROCESSIQ_E2E_PASSWORD` in the test environment. Live investigation events and curated benchmark JSON identify the evaluated model and prompt version. Worker log messages contain structured event type, attempt, stage, stop reason and token counts. They omit questions, document bodies and credentials.
+## ProcessIQ 1.1 local verification endpoints
+
+- The Compose proxy binds to loopback. Set `PROCESSIQ_PORT=15173` to use the local review URL.
+- Reopen a protected view with `?view=evaluation` or `?view=investigate`. The workspace loads the dedicated sign-in screen when the session has expired.
+- The separate worker lock is released when its PostgreSQL session ends. After a restart, an abandoned run becomes failed or cancelled and records `worker_restart`. Use the displayed Retry control to start another recorded attempt.
+- The optional monitoring profile exposes Prometheus on port 9095 and Grafana on port 3100. Keep credentials in local environment configuration.

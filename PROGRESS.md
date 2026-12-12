@@ -1,5 +1,12 @@
 # Actual progress
 
+## ProcessIQ 1.1 local verification
+
+- Reproduced both investigation failures and the embedded unauthenticated Evaluation view against the 1.0 Compose deployment. Automatic evidence mode and a dedicated sign-in replaced the faulty defaults.
+- Native Qwen selected the bottleneck and invoice rework tools. The resulting synthetic evidence contained three ranked transitions and zero items with repeated invoice correction markers. The policy and exception scenarios retrieved their cited sections. The separate manager approval, simulation and audit reload passed through Chromium.
+- Collected a four-viewport, two-theme visual audit and completed the backend suite with 31 tests against migrated PostgreSQL in Docker. The exact native browser scenarios and bounded comparison are recorded separately from deterministic fixtures.
+- The isolated restore matched investigation, execution, citation, workflow and audit totals. Prometheus and Grafana responded on loopback. The current release scope and open reliability limits are tracked in the [release audit](RELEASE_AUDIT.md).
+
 ## Final product and release sprint — 2026-12-12
 
 - Created the private GitHub repository and pushed audited source through `d94f700`. The first hosted run failed the old API base-image gate. The remediation run on `e09d482` passed hosted tests, source/history scanning, and both strict image jobs. [Hosted remediation run](https://github.com/Nitin-10-2005/processiq/actions/runs/48926967200)
