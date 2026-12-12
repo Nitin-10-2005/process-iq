@@ -1,5 +1,13 @@
 # Actual progress
 
+## Final product and release sprint — 2026-12-12
+
+- Created the private GitHub repository and pushed audited source through `d94f700`. The first hosted run failed the old API base-image gate. The remediation run on `e09d482` passed hosted tests, source/history scanning, and both strict image jobs. [Hosted remediation run](https://github.com/Nitin-10-2005/processiq/actions/runs/48926967200)
+- Moved the API runtime to pinned Ubuntu 24.04 with Python 3.12 and upgraded the proxy to pinned upstream Nginx 1.30.9. Both local strict scans reported zero high or critical findings. Verified Compose startup, migration revision 0003, restricted database roles, loopback proxy, Prometheus scrape and Grafana.
+- Inspected screenshots of all ten views in light and dark across desktop, tablet and mobile. The 60-view axe audit reported no violations. The browser regression run passed 18 tests with three native-only cases skipped for that run. The separate native desktop check passed.
+- Authored 53 evaluation cases. The native baseline passed 5 of 9 attempted cases, and the intermediate prompt trial passed 4 of 8. Nine curated hybrid retrieval queries passed on both measured catalog runs. The final native Chromium scenario passed in 57.6 seconds using 1,519 input and 1,490 output tokens. The extended final catalog command was rejected before execution when automatic approval review reached its usage limit. [Evaluation report](docs/evaluation-sprint.md)
+- Restored the latest native browser database with matching investigation, event, checkpoint, chunk, workflow, decision and audit counts. Structured logs recorded the four final native turns and completed terminal state.
+
 ## 2026-12-12
 
 - **22 backend tests and 15 standard Chromium tests passed.** The separately enabled native Chromium investigation passed on desktop. The deterministic screening trigger created idempotent drafts and left submission, approval and simulation under the existing permissions.

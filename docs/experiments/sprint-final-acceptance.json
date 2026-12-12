@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-12",
+  "provider": "native Ollama",
+  "model": "qwen3:4b",
+  "prompt_version": "investigator-v5",
+  "dataset": "synthetic",
+  "runtime": "local Compose reverse proxy and restricted PostgreSQL runtime role",
+  "desktop_chromium": {"status": "passed", "test_duration_seconds": 57.6},
+  "checkpoints": 8,
+  "turns": [
+    {"stage": "analytics", "latency_ms": 17871, "input_tokens": 184, "output_tokens": 481, "done_reason": "stop"},
+    {"stage": "policy", "latency_ms": 13887, "input_tokens": 510, "output_tokens": 384, "done_reason": "length"},
+    {"stage": "policy", "latency_ms": 15293, "input_tokens": 530, "output_tokens": 449, "done_reason": "stop"},
+    {"stage": "answer", "latency_ms": 6582, "input_tokens": 295, "output_tokens": 176, "done_reason": "stop"}
+  ],
+  "total_input_tokens": 1519,
+  "total_output_tokens": 1490,
+  "model_turn_latency_ms": 53633,
+  "verified": ["native analytical and policy tool execution", "live events", "authorized source passage", "workflow evidence reopening", "independent manager approval", "simulated state persisted after reload"],
+  "database_restore": {"matching_rows": {"agent_runs": 1, "run_events": 12, "checkpoints": 8, "chunks": 4, "workflows": 1, "workflow_actions": 3, "audit_events": 6}},
+  "extended_benchmark": {"status": "blocked_before_execution", "reason": "Automatic approval review usage limit prevented the remaining native comparison command from starting"}
+}
