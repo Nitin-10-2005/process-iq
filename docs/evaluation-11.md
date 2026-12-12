@@ -30,3 +30,5 @@ The bounded additional study passed the numerical KPI holdout using the model-se
 The complete 1.1 record contains **27 executed and 37 skipped cases**. Of those executed, **7 of 10** passed with native inference, nine passed hybrid retrieval, two passed the deterministic availability and authorization gates, and six were covered by deterministic regressions in the 31-pass backend suite. Native cases used 4,263 input and 6,807 output tokens in total. The measured p50 was 31.40 seconds and p95 was 86.20 seconds across the executed native browser and isolated graph runs.
 
 The native tasks measure the listed criteria, including exact evidence values, expected citations and whether the flow completed. Comprehensive narrative factuality, larger authorization corpora and latency under load remain open.
+
+Evaluation & LLMOps displays the recorded check counts and per-method document Recall@3 and MRR. The scorecard keeps tool, citation, exact-value and abstention samples visible so that small denominators remain apparent.

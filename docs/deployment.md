@@ -136,3 +136,4 @@ Set `PROCESSIQ_E2E_NATIVE_URL`, `PROCESSIQ_E2E_ANALYST`, `PROCESSIQ_E2E_MANAGER`
 - Reopen a protected view with `?view=evaluation` or `?view=investigate`. The workspace loads the dedicated sign-in screen when the session has expired.
 - The separate worker lock is released when its PostgreSQL session ends. After a restart, an abandoned run becomes failed or cancelled and records `worker_restart`. Use the displayed Retry control to start another recorded attempt.
 - The optional monitoring profile exposes Prometheus on port 9095 and Grafana on port 3100. Keep credentials in local environment configuration.
+- Import measured synthetic evaluation reports using the database operator role. The API runtime role reads evaluation rows and has no insert permission. The workspace displays retrieval and evidence-check scores from the saved rows.

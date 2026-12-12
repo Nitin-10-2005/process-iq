@@ -144,6 +144,7 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
   return <>
     <p>Approved workflows run as simulations.</p>
     {error && <p role="alert" className="notice error">{error}</p>}
+    <div className="workflow-tools">
     <section className="panel">
       <div className="panel-heading"><h2>Draft a proposal</h2></div>
       {templates.isError && <p role="alert" className="notice error">{templates.error.message}</p>}
@@ -168,6 +169,7 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
       </div>
       {triggerFeedback && <p role="status">{triggerFeedback}</p>}
     </section>
+    </div>
     <section className="panel">
       <div className="panel-heading">
         <h2>Workflow queue</h2>

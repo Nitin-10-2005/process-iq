@@ -15,6 +15,7 @@ type Evaluation = { id: string; kind: string; config: Record<string, string>; cr
     input_tokens: number; output_tokens: number };
   results?: Record<string, { id: string; category: string; status: string; path?: string; latency_ms?: number;
     input_tokens?: number; output_tokens?: number; error?: string | null; reason?: string;
+    measurements?: Record<string, { hit_at_3: boolean; reciprocal_rank: number }>;
     checks?: { criterion: string; passed: boolean }[] }>;
   knowledge?: { queries: Array<{ question: string; expected_document: string; hybrid: { recall_at_k: number; mrr: number } }> };
   runs?: Array<{ id: string; question: string; status: string; error: string | null;
@@ -143,6 +144,40 @@ export function Evaluations() {
   return <WorkspaceAccess>{actor => <EvaluationResults actor={actor} />}</WorkspaceAccess>;
 }
 
+const checkGroups = [
+  ['Tool and argument checks', /^(tool=|arg\.|correct item timeline|screening, timeline)/],
+  ['Citation checks', /^(cite=|section=|cites |required retrievable)/],
+  ['Exact-value checks', /^(kpi\.|edge=|exact ranking|zero matches|scanned)/],
+  ['Abstention checks', /abstain/],
+] as const;
+
+function MeasuredQuality({ results }: { results: Evaluation['results']['results'] }) {
+  const rows = Object.values(results ?? {});
+  const checks = rows.flatMap(row => row.checks ?? []);
+  const outcomes = checkGroups.flatMap(([label, pattern]) => {
+    const matched = checks.filter(check => pattern.test(check.criterion));
+    return matched.length ? [{ label, value: `${matched.filter(check => check.passed).length} / ${matched.length}` }] : [];
+  });
+  const retrieval = ['hybrid', 'lexical', 'semantic'].flatMap(mode => {
+    const observations = rows.flatMap(row => row.measurements?.[mode] ? [row.measurements[mode]] : []);
+    return observations.length ? [{
+      mode, samples: observations.length, hits: observations.filter(row => row.hit_at_3).length,
+      mrr: observations.reduce((total, row) => total + row.reciprocal_rank, 0) / observations.length,
+    }] : [];
+  });
+  return <>
+    {!!outcomes.length && <dl className="evaluation-summary" aria-label="Recorded check outcomes">
+      {outcomes.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+    </dl>}
+    {!!retrieval.length && <div className="table-scroll retrieval-score" tabIndex={0} role="region" aria-label="Document retrieval quality">
+      <table><thead><tr><th>Ranking</th><th>Recall@3</th><th>MRR</th></tr></thead>
+        <tbody>{retrieval.map(row => <tr key={row.mode}><th scope="row">{row.mode}</th>
+          <td>{row.hits} / {row.samples}</td><td>{row.mrr.toFixed(2)}</td></tr>)}</tbody>
+      </table>
+    </div>}
+  </>;
+}
+
 function EvaluationResults({ actor }: { actor: Actor }) {
   const measurements = useQuery({ queryKey: ['evaluations', actor.user_id], queryFn: () => api<Evaluation[]>('evaluations') });
   return <section className="panel">
@@ -164,6 +199,7 @@ function EvaluationResults({ actor }: { actor: Actor }) {
         <div><dt>Deterministic cases</dt><dd>{measurement.results.summary.fixture_executed + (measurement.results.summary.gate_executed ?? 0)}</dd></div>
       </dl>}
       {measurement.results.end_to_end && <p>Human-approved workflow · {measurement.results.end_to_end.status}</p>}
+      <MeasuredQuality results={measurement.results.results}/>
       <details><summary>Retrieval and investigation results</summary>
         {measurement.results.results && <div className="table-scroll" tabIndex={0} role="region" aria-label="Benchmark cases">
           <table><thead><tr><th>Case</th><th>Category</th><th>Execution</th><th>Result</th><th>Latency</th></tr></thead>

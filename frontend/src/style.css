@@ -253,3 +253,9 @@ tr:hover td { background: var(--bg); }
   .process-map-focused { grid-template-columns: minmax(0, 1fr); }
   .process-inspector { border-top: 1px solid var(--line); border-left: 0; }
 }
+.workflow-tools { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr); gap: 1rem; align-items: start; margin-top: .65rem; }
+.workflow-tools .workflow-form { max-width: none; gap: .65rem; }
+.retrieval-score { margin-block: .75rem; }
+@media (max-width: 850px) {
+  .workflow-tools { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
