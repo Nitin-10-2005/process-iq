@@ -22,11 +22,15 @@ test('native Ollama supplies analytical and cited evidence to human review', asy
 
   try {
     await signIn(administrator, 'Knowledge Intelligence', adminEmail!);
-    await administrator.getByLabel('Title').fill('Fictional Invoice Intake');
-    await administrator.getByLabel('PDF, Markdown or text file').setInputFiles('../corpus/invoices-and-matching.md');
-    await administrator.getByLabel('Share with analysts and managers').check();
-    await administrator.getByRole('button', { name: 'Index document', exact: true }).click();
-    await expect(administrator.getByRole('button', { name: /Fictional Invoice Intake/ })).toBeVisible();
+    const source = administrator.getByRole('button', { name: /Fictional Invoice Intake/ }).first();
+    await expect(source.or(administrator.getByText('No indexed documents.'))).toBeVisible();
+    if (!await source.isVisible()) {
+      await administrator.getByLabel('Title').fill('Fictional Invoice Intake');
+      await administrator.getByLabel('PDF, Markdown or text file').setInputFiles('../corpus/invoices-and-matching.md');
+      await administrator.getByLabel('Share with analysts and managers').check();
+      await administrator.getByRole('button', { name: 'Index document', exact: true }).click();
+      await expect(source).toBeVisible();
+    }
 
     await signIn(analyst, 'AI Investigation', analystEmail!);
     await analyst.getByLabel('Investigation question').fill(
@@ -37,7 +41,7 @@ test('native Ollama supplies analytical and cited evidence to human review', asy
     await expect(analyst.getByRole('list', { name: 'Execution events' }).getByText('running', { exact: true })).toBeVisible();
     await expect(analyst.getByRole('button', { name: 'Draft a workflow' })).toBeVisible({ timeout: 155_000 });
     await expect(analyst.getByRole('heading', { name: 'evidence-a · case timeline' })).toBeVisible();
-    await analyst.getByRole('button', { name: 'Fictional Invoice Intake' }).first().click();
+    await analyst.getByRole('button', { name: /Fictional Invoice Intake · Intake standard operating procedure/ }).first().click();
     await expect(analyst.getByText('Preserve receipt references', { exact: false })).toBeVisible();
     await analyst.screenshot({ path: 'test-results/native-investigation-evidence.png', fullPage: true });
 

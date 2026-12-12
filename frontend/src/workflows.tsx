@@ -69,6 +69,8 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [triggerFeedback, setTriggerFeedback] = useState('');
+  const [nextTriggerBatch, setNextTriggerBatch] = useState<number | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const pendingDraft = useRef<{ signature: string; key: string } | null>(null);
   const pendingDecision = useRef<{ signature: string; key: string } | null>(null);
@@ -126,6 +128,17 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
     });
   }
 
+  function screen(offset: number) {
+    void perform(async () => {
+      const result = await request<{ matched_items: number; workflows: { id: string }[]; next_offset: number | null }>(
+        `workflow-triggers/screening?offset=${offset}`, 'POST',
+      );
+      setTriggerFeedback(`${offset + result.workflows.length} of ${result.matched_items} matching items processed.`);
+      setNextTriggerBatch(result.next_offset);
+      await records.refetch();
+    });
+  }
+
   return <>
     <p>Approved workflows run as simulations.</p>
     {error && <p role="alert" className="notice error">{error}</p>}
@@ -142,6 +155,16 @@ function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }
         <label>Proposed investigation<textarea name="proposal" required maxLength={3000} rows={3} defaultValue={linked?.proposal} /></label>
         <button type="submit" className="secondary" disabled={busy || !templates.data}>Save draft</button>
       </form>
+    </section>
+    <section className="panel">
+      <div className="panel-heading"><h2>Screening trigger</h2></div>
+      <p>Create review drafts from the selected dataset’s deterministic screening findings.</p>
+      <div className="workflow-actions">
+        <button className="secondary" disabled={busy} onClick={() => screen(0)}>Create screening review drafts</button>
+        {nextTriggerBatch !== null && <button className="secondary" disabled={busy}
+          onClick={() => screen(nextTriggerBatch)}>Process next group</button>}
+      </div>
+      {triggerFeedback && <p role="status">{triggerFeedback}</p>}
     </section>
     <section className="panel">
       <div className="panel-heading">

@@ -1,0 +1,97 @@
+{
+  "title": "ProcessIQ runtime",
+  "uid": "processiq-runtime",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP requests by route",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "processiq-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (route) (rate(processiq_http_requests_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Terminal investigation outcomes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "processiq-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (processiq_investigation_outcomes_total)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Model output tokens per minute",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "processiq-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(processiq_ollama_tokens_total{direction=\"output\"}[1m])"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Model turn latency p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "processiq-prometheus"
+      },
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le,stage) (rate(processiq_ollama_turn_seconds_bucket[5m])))"
+        }
+      ]
+    }
+  ]
+}

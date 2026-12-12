@@ -2,9 +2,9 @@
 
 from dataclasses import asdict
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .analytics import case_summary, compliance
@@ -101,6 +101,23 @@ def templates(actor: Actor):
 @router.get("/workflows")
 def workflows(actor: Actor):
     return workflow_store.list_workflows(actor)
+
+
+@router.post("/workflow-triggers/screening", dependencies=[SameOrigin])
+def screening_trigger(request: Request, actor: Actor, offset: Annotated[int, Query(ge=0)] = 0):
+    dataset = request.app.state.meta["dataset"]
+    candidates = dict.fromkeys(finding["case_id"] for finding in request.app.state.analytics["findings"])
+    drafts = []
+    for case_id in list(candidates)[offset:offset + 20]:
+        case = request.app.state.cases[case_id]
+        snapshot = {"case": case_summary(case), "screening": compliance(case), "dataset": dataset,
+                    "trigger": "deterministic_screening"}
+        key = uuid5(NAMESPACE_URL, f"processiq/screening/{dataset['sha256']}/{case_id}")
+        workflow = workflow_store.create(actor, "evidence", case_id, "Review recorded screening evidence.",
+                                         snapshot, str(key))
+        drafts.append({"id": workflow["id"], "case_id": case_id, "status": workflow["status"]})
+    next_offset = offset + 20 if offset + 20 < len(candidates) else None
+    return {"workflows": drafts, "matched_items": len(candidates), "next_offset": next_offset}
 
 
 @router.post("/workflows", dependencies=[SameOrigin])

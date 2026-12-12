@@ -1,0 +1,15 @@
+.git
+.venv
+.tools
+.uv-cache
+.npm-cache
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/__pycache__
+.env
+.env.*
+data/raw
+data/processed
+*.dump

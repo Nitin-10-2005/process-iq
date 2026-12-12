@@ -1,0 +1,74 @@
+name: Verify ProcessIQ
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_DB: processiq_test
+          POSTGRES_PASSWORD: processiq-ci-postgres-fixture
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres -d processiq_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PYTHONPATH: backend
+      MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:processiq-ci-postgres-fixture@127.0.0.1:5432/processiq_test
+      PROCESSIQ_TEST_DATABASE_URL: postgresql+psycopg://postgres:processiq-ci-postgres-fixture@127.0.0.1:5432/processiq_test
+      PROCESSIQ_E2E_ANALYST: analyst@example.test
+      PROCESSIQ_E2E_MANAGER: manager@example.test
+      PROCESSIQ_E2E_ADMIN: admin@example.test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: |
+          python -m pip install uv==0.13.14
+          uv sync --python 3.12 --locked --extra dev
+          .venv/bin/ruff check backend scripts
+          .venv/bin/alembic upgrade head
+          .venv/bin/python -m pytest -q
+      - run: |
+          uv export --locked --no-dev --no-emit-project -o "${RUNNER_TEMP}/processiq-requirements.txt" >/dev/null
+          .venv/bin/pip-audit --strict --disable-pip --require-hashes -r "${RUNNER_TEMP}/processiq-requirements.txt"
+      - run: |
+          printf 'PROCESSIQ_E2E_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: .venv/bin/python scripts/seed_test_accounts.py
+      - working-directory: frontend
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:processiq-ci-postgres-fixture@127.0.0.1:5432/processiq_test
+        run: |
+          npm ci
+          npm run lint
+          npm audit --audit-level=high
+          npx playwright install --with-deps chromium
+          npm run test:e2e -- --workers=1
+  security:
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners secret --exit-code 1 --skip-dirs /repo/.git /repo
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /repo
+      - run: |
+          docker build --target backend -t processiq-ci-api .
+          docker build --target web -t processiq-ci-web .
+          mkdir "${RUNNER_TEMP}/processiq-images"
+          docker save -o "${RUNNER_TEMP}/processiq-images/api.tar" processiq-ci-api
+          docker save -o "${RUNNER_TEMP}/processiq-images/web.tar" processiq-ci-web
+          for image in api web; do
+            docker run --rm -v "${RUNNER_TEMP}/processiq-images:/images:ro" "$TRIVY_IMAGE" image \
+              --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input "/images/$image.tar"
+          done

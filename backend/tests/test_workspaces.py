@@ -155,3 +155,20 @@ def test_investigation_queue_idempotency_and_resumable_events(database):
         assert '"kind": "cancelled"' in replay.text
         assert owner.post(path + "/retry", headers=ORIGIN).json()["status"] == "queued"
         assert owner.post(path + "/cancel", headers=ORIGIN).json()["status"] == "cancelled"
+
+
+def test_screening_trigger_creates_idempotent_review_drafts(database):
+    _, email = make_account(database, "analyst")
+    with TestClient(app, base_url="https://testserver") as analyst:
+        sign_in(analyst, email)
+        path = "/api/v1/workflow-triggers/screening"
+        expected = {row["case_id"] for row in analyst.get("/api/v1/analytics").json()["findings"]}
+        first = analyst.post(path, headers=ORIGIN)
+        assert first.status_code == 200, first.text
+        assert first.json()["matched_items"] == len(expected)
+        assert {row["case_id"] for row in first.json()["workflows"]} == expected
+        assert analyst.post(path, headers=ORIGIN).json() == first.json()
+        records = analyst.get("/api/v1/workflows").json()
+        assert len(records) == len(expected)
+        assert all(row["status"] == "draft" and row["evidence"]["trigger"] == "deterministic_screening"
+                   for row in records)

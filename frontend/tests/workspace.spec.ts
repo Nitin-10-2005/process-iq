@@ -41,6 +41,8 @@ test('an analyst submits a proposal and a separate manager runs its simulation',
   const proposal = `Review synthetic events from browser test ${crypto.randomUUID()}`;
   try {
     await signIn(analyst, email!);
+    await analyst.getByRole('button', { name: 'Create screening review drafts' }).click();
+    await expect(analyst.getByRole('status').filter({ hasText: 'matching items processed.' })).toBeVisible();
     await analyst.getByLabel('Template').selectOption('delay');
     await analyst.getByLabel('Purchase-order item ID').fill('DEMO-0001');
     await analyst.getByLabel('Proposed investigation').fill(proposal);

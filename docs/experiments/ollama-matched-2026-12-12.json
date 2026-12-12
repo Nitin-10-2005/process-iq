@@ -1,0 +1,105 @@
+{
+  "provider": "native Ollama",
+  "model": "qwen3:4b",
+  "executed_at": "2026-12-12T02:58:38.411383+00:00",
+  "matched_trials": [
+    {
+      "model": "qwen3:4b",
+      "latency_ms": 7565,
+      "input_tokens": 171,
+      "output_tokens": 222,
+      "done_reason": "stop",
+      "prompt_bytes": 646,
+      "generation_budget": 384,
+      "think": false,
+      "passed": false
+    },
+    {
+      "model": "qwen3:4b",
+      "latency_ms": 6780,
+      "input_tokens": 171,
+      "output_tokens": 222,
+      "done_reason": "stop",
+      "prompt_bytes": 645,
+      "generation_budget": 384,
+      "think": true,
+      "passed": false
+    },
+    {
+      "model": "qwen3:4b",
+      "latency_ms": 6675,
+      "input_tokens": 171,
+      "output_tokens": 222,
+      "done_reason": "stop",
+      "prompt_bytes": 645,
+      "generation_budget": 384,
+      "think": true,
+      "passed": false
+    },
+    {
+      "model": "qwen3:4b",
+      "latency_ms": 7477,
+      "input_tokens": 171,
+      "output_tokens": 222,
+      "done_reason": "stop",
+      "prompt_bytes": 646,
+      "generation_budget": 384,
+      "think": false,
+      "passed": false
+    }
+  ],
+  "isolated_structured_abstention": {
+    "model": "qwen3:4b",
+    "latency_ms": 2723,
+    "input_tokens": 39,
+    "output_tokens": 67,
+    "done_reason": "stop",
+    "prompt_bytes": 532,
+    "generation_budget": 384,
+    "think": false,
+    "passed": true
+  },
+  "matched_trials_configuration": {
+    "system": "Use the provided tool to obtain evidence.",
+    "context": 6144,
+    "budget": 384
+  },
+  "replayed_original_prompt": [
+    {
+      "think": false,
+      "context": 4096,
+      "generation_budget": 384,
+      "input_tokens": 169,
+      "output_tokens": 151,
+      "latency_ms": 6661,
+      "done_reason": "stop",
+      "calls": [
+        {
+          "index": 0,
+          "name": "case_timeline",
+          "arguments": {
+            "case_id": "DEMO-0001"
+          }
+        }
+      ]
+    },
+    {
+      "think": true,
+      "context": 4096,
+      "generation_budget": 384,
+      "input_tokens": 169,
+      "output_tokens": 151,
+      "latency_ms": 5376,
+      "done_reason": "stop",
+      "calls": [
+        {
+          "index": 0,
+          "name": "case_timeline",
+          "arguments": {
+            "case_id": "DEMO-0001"
+          }
+        }
+      ]
+    }
+  ]
+}

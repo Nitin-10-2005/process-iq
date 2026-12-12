@@ -75,6 +75,6 @@ export function WorkspaceAccess({ children, title = 'Sign in to access the works
       <button className="secondary" onClick={() => void signOut()} disabled={pending}>Sign out</button>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
-    <div key={session.data.user_id}>{children(session.data)}</div>
+    <div className="workspace-private" key={session.data.user_id}>{children(session.data)}</div>
   </>;
 }

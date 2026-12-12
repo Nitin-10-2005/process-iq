@@ -7,7 +7,7 @@ The default analytics views use the synthetic fixture. Workflow Automation requi
 Use Python 3.12 and the committed locks. Keep at least 3 GiB free after downloading dependencies.
 
 ```sh
-uv sync --locked --extra dev
+uv sync --python 3.12 --locked --extra dev
 cd frontend && npm ci && cd ..
 ```
 
@@ -64,3 +64,47 @@ pg_restore --exit-on-error --no-owner --no-privileges \
 ```
 
 Compare workflow, decision and audit counts with the source. Verify the vector extension and the append-only audit trigger. Apply deployment-specific grants separately before bringing a restored database online. The local rehearsal restored into a fresh database with matching counts and triggered the expected rejection of an audit update.
+
+## Native investigations
+
+Install and start the native Ollama service with the pinned models listed in [the investigation guide](investigations.md). Prepare the owner-managed schema and the checkpoint tables, then grant privileges to the runtime identity.
+
+```sh
+export PYTHONPATH=backend
+.venv/bin/alembic upgrade head
+.venv/bin/python -m processiq.services.worker
+.venv/bin/python scripts/provision_runtime.py
+```
+
+These commands use `MIGRATION_DATABASE_URL`. The provisioning script takes `PROCESSIQ_RUNTIME_PASSWORD` and optionally `PROCESSIQ_RUNTIME_ROLE`. The API uses the corresponding `DATABASE_URL` and `PROCESSIQ_AGENT_WORKER=1`. Start it on loopback with Uvicorn. Create a separate admin account to upload the fictional corpus through Knowledge Intelligence and share it with analysts and managers.
+
+Use the following question in AI Investigation with the combined evidence mode.
+
+> Get the timeline for DEMO-0001. What does fictional invoice intake policy say about receipt references?
+
+Review the execution events, item output and selected source passages. Draft a workflow from the completed finding, submit it, then reopen the source evidence and simulate it as a separate authorized manager. The on-demand screening trigger also creates review drafts for deterministic findings in bounded groups. It reuses each dataset/item draft across retries and leaves submission and approval to staff.
+
+## Local Compose and monitoring
+
+Set `PROCESSIQ_MIGRATION_PASSWORD`, `PROCESSIQ_RUNTIME_PASSWORD`, `PROCESSIQ_MIGRATION_URL` and `PROCESSIQ_RUNTIME_URL` with distinct local credentials. Compose URLs use `postgresql+psycopg`, database `processiq`, hostname `db`, and users `processiq_migrator` and `processiq_runtime`. If enabling monitoring, set `PROCESSIQ_GRAFANA_AUTH_BASIC_ENABLED=true` and a separate `PROCESSIQ_GRAFANA_PASSWORD`.
+
+```sh
+docker compose up --build -d --wait
+docker compose run --rm migrate .venv/bin/python -m processiq.services.sessions admin@example.test admin
+docker compose --profile monitoring up -d --wait
+```
+
+The reverse proxy exposes only the chosen loopback port, default `5173`. The API reaches native Ollama through Docker Desktop's `host.docker.internal` address. Prometheus is on loopback port `9095` and Grafana on `3100` with the provisioned **ProcessIQ runtime** dashboard. Event row IDs, model turns and workflow state are persisted in PostgreSQL. Prometheus aggregates counters and latency without question, actor or case labels. The metrics process resets its counters on API restart.
+
+Stop services with `docker compose down`. A normal shutdown preserves the named PostgreSQL volume. Backups contain user records, retrieval sources and investigation evidence and require the same access controls as the database.
+
+## Security gates
+
+GitHub Actions runs Ruff, backend and PostgreSQL tests, ESLint, TypeScript, Chromium, axe and strict dependency audits. The separate security job scans source for secrets and checks source and runtime images for high and critical vulnerabilities. Native model evaluations require an operator's native Ollama and a disposable database.
+
+```sh
+PYTHONPATH=backend PROCESSIQ_AGENT_WORKER=1 \
+  .venv/bin/python scripts/verify_native_workspace.py --output /tmp/processiq-native-evaluation.json
+```
+
+Provide `DATABASE_URL` for a fresh migrated test database with LangGraph checkpoints. See the release audit for executed security checks and outstanding findings.

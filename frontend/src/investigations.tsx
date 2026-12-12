@@ -50,7 +50,7 @@ export function InvestigationEvidence({ result }: { result: InvestigationResult 
       <h3>{entry.evidence_id} · {entry.tool.replaceAll('_', ' ')}</h3>
       {entry.tool === 'search_documents' || entry.tool === 'inspect_citation'
         ? (Array.isArray(entry.output) ? entry.output : [entry.output]).map((passage: Passage) =>
-          <Citation key={passage.citation} citation={passage.citation} label={passage.title} />)
+          <Citation key={passage.citation} citation={passage.citation} label={`${passage.title} · ${passage.heading}`} />)
         : <details><summary>View deterministic tool output</summary><pre>{JSON.stringify(entry.output, null, 2)}</pre></details>}
     </section>)}
   </div>;

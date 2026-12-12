@@ -56,3 +56,10 @@
 }
 .activity-select { max-width: 20rem; }
 .sidebar nav { overflow-y: auto; }
+.workspace-private .panel { padding: 1.15rem 1.3rem; }
+.workspace-private .panel-heading { padding: 0; margin-bottom: 1rem; }
+.workspace-private .workflow-form label { font-size: .87rem; }
+.workspace-private .workflow-form :is(input, select, textarea) { font-weight: 400; background: var(--bg); }
+.workspace-private .workflow-form :is(input, select, textarea):focus-visible { outline: 2px solid var(--accent); }
+.workspace-private h2 { font-size: 1rem; }
+.workspace-private .workflow-record:first-of-type { border-top: 0; }
