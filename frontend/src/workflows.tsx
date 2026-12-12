@@ -1,8 +1,12 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api as request, WorkspaceAccess } from './workspace-client';
+import type { Actor } from './workspace-client';
+import { InvestigationEvidence } from './investigations';
+import type { InvestigationResult } from './investigations';
 
-type Actor = { user_id: string; role: 'analyst' | 'manager' | 'admin' };
+export type LinkedDraft = { id: string; caseId: string; proposal: string };
 type Workflow = {
   id: string;
   owner_id: string;
@@ -13,7 +17,7 @@ type Workflow = {
   revision: number;
   evidence: { dataset?: { provenance: string; sha256: string; profile: string }; case?: {
     event_count: number; observed_hours: number; finding_count: number;
-  }; screening?: { rule: string; detail: string }[] };
+  }; screening?: { rule: string; detail: string }[]; investigation?: { id: string } };
 };
 type Action = 'submit' | 'approve' | 'reject' | 'simulate';
 type HistoryRow = { actor_id: string; action: Action; created_at: string; result: { status: Workflow['status'] } };
@@ -33,21 +37,6 @@ const actionNames: Record<Action, string> = {
   simulate: 'Run simulation',
 };
 
-async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
-  const response = await fetch(`/api/v1/${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    const message = typeof error?.detail === 'string' ? error.detail : `Request failed (${response.status})`;
-    throw new Error(message);
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json();
-}
-
 function availableActions(actor: Actor, workflow: Workflow): Action[] {
   const owner = actor.user_id === workflow.owner_id;
   if (workflow.status === 'draft' && (owner || actor.role === 'admin')) return ['submit'];
@@ -56,15 +45,33 @@ function availableActions(actor: Actor, workflow: Workflow): Action[] {
   return workflow.status === 'approved' ? ['simulate'] : [];
 }
 
-export function Workflows() {
+export function Workflows({ linked }: { linked?: LinkedDraft }) {
+  return <WorkspaceAccess title="Sign in to review workflows">
+    {actor => <WorkflowQueue actor={actor} linked={linked} />}
+  </WorkspaceAccess>;
+}
+
+function LinkedInvestigation({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const result = useQuery({ queryKey: ['linked-investigation', id],
+    queryFn: () => request<{ result: InvestigationResult }>(`workflows/${id}/investigation`), enabled: open, retry: false });
+  return <>
+    <button className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? 'Hide investigation' : 'Review linked investigation'}
+    </button>
+    {open && (result.isPending ? <p role="status">Loading investigation…</p> : result.isError
+      ? <p role="alert" className="notice error">{result.error.message}</p>
+      : <InvestigationEvidence result={result.data.result} />)}
+  </>;
+}
+
+function WorkflowQueue({ actor, linked }: { actor: Actor; linked?: LinkedDraft }) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const pendingDraft = useRef<{ signature: string; key: string } | null>(null);
   const pendingDecision = useRef<{ signature: string; key: string } | null>(null);
-  const session = useQuery({ queryKey: ['workspace-session'], queryFn: () => request<Actor>('session'), retry: false });
-  const actor = session.data;
   const templates = useQuery({ queryKey: ['workflow-templates'], queryFn: () => request<Record<string, string>>('workflow-templates'), enabled: !!actor });
   const records = useQuery({ queryKey: ['workflows', actor?.user_id], queryFn: () => request<Workflow[]>('workflows'), enabled: !!actor });
   const history = useQuery({
@@ -85,33 +92,11 @@ export function Workflows() {
     }
   }
 
-  function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void perform(async () => {
-      const next = await request<Actor>('session', 'POST', { email: form.get('email'), password: form.get('password') });
-      client.setQueryData(['workspace-session'], next);
-      await client.invalidateQueries({ queryKey: ['analytics'] });
-    });
-  }
-
-  function signOut() {
-    void perform(async () => {
-      await request('session', 'DELETE');
-      setSelected(null);
-      pendingDraft.current = null;
-      pendingDecision.current = null;
-      for (const name of ['workspace-session', 'workflows', 'workflow-history', 'case', 'cases', 'analytics']) {
-        await client.resetQueries({ queryKey: [name] });
-      }
-    });
-  }
-
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const draft = { case_id: form.get('case_id'), template: form.get('template'), proposal: form.get('proposal') };
+    const draft = { case_id: form.get('case_id'), template: form.get('template'), proposal: form.get('proposal'), investigation_id: linked?.id };
     const signature = JSON.stringify(draft);
     if (pendingDraft.current?.signature !== signature) {
       pendingDraft.current = { signature, key: crypto.randomUUID() };
@@ -141,33 +126,20 @@ export function Workflows() {
     });
   }
 
-  if (session.isPending) return <p role="status" className="notice">Checking session…</p>;
-  if (!actor) return <section className="panel">
-    <div className="panel-heading"><h2>Sign in to review workflows</h2></div>
-    <form className="workflow-form" onSubmit={signIn}>
-      <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
-      <button type="submit" className="secondary" disabled={busy}>Sign in</button>
-    </form>
-    {(error || session.error?.message) && <p role="alert" className="notice error">{error || session.error?.message}</p>}
-  </section>;
-
   return <>
-    <div className="workflow-toolbar">
-      <p>Signed in as {actor.role}. Approved workflows run as simulations.</p>
-      <button className="secondary" onClick={signOut} disabled={busy}>Sign out</button>
-    </div>
+    <p>Approved workflows run as simulations.</p>
     {error && <p role="alert" className="notice error">{error}</p>}
     <section className="panel">
       <div className="panel-heading"><h2>Draft a proposal</h2></div>
       {templates.isError && <p role="alert" className="notice error">{templates.error.message}</p>}
       <form className="workflow-form" onSubmit={create}>
+        {linked && <p className="notice">Investigation evidence attached for {linked.caseId}.</p>}
         <label>Template<select name="template" required defaultValue="">
           <option value="" disabled>Select a template</option>
           {Object.entries(templates.data ?? {}).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
-        <label>Purchase-order item ID<input name="case_id" required maxLength={150} /></label>
-        <label>Proposed investigation<textarea name="proposal" required maxLength={3000} rows={3} /></label>
+        <label>Purchase-order item ID<input name="case_id" required maxLength={150} defaultValue={linked?.caseId} readOnly={!!linked} /></label>
+        <label>Proposed investigation<textarea name="proposal" required maxLength={3000} rows={3} defaultValue={linked?.proposal} /></label>
         <button type="submit" className="secondary" disabled={busy || !templates.data}>Save draft</button>
       </form>
     </section>
@@ -194,6 +166,7 @@ export function Workflows() {
             {workflow.evidence.case.event_count} events · {workflow.evidence.case.observed_hours}h observed span · {workflow.evidence.case.finding_count} screening findings
           </p> : <p>No item summary was saved with this proposal.</p>}
           {workflow.evidence.screening?.map((finding, index) => <p key={index}>{finding.detail}</p>)}
+          {workflow.evidence.investigation && <LinkedInvestigation id={workflow.id} />}
         </details>
         <div className="workflow-actions">
           {availableActions(actor, workflow).map(action => <button className="secondary" key={action} disabled={busy}

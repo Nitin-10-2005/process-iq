@@ -1,5 +1,6 @@
 """Deterministic calculations. Durations represent observed spans, not completion."""
 from collections import Counter, defaultdict
+from itertools import pairwise
 from statistics import mean
 
 from .domain import Case
@@ -22,10 +23,10 @@ def compliance(case: Case):
     if "Clear Invoice" in activities and "Record Invoice Receipt" not in activities:
         findings.append({"rule": "invoice_evidence_missing", "severity": "review",
                          "detail": "Clear Invoice observed without Record Invoice Receipt in this trace."})
-    if "Clear Invoice" in activities and "Record Invoice Receipt" in activities:
-        if activities.index("Clear Invoice") < activities.index("Record Invoice Receipt"):
-            findings.append({"rule": "invoice_order", "severity": "review",
-                             "detail": "First clearing precedes first invoice receipt."})
+    if ("Clear Invoice" in activities and "Record Invoice Receipt" in activities
+            and activities.index("Clear Invoice") < activities.index("Record Invoice Receipt")):
+        findings.append({"rule": "invoice_order", "severity": "review",
+                         "detail": "First clearing precedes first invoice receipt."})
     repeated = {activity: count for activity, count in Counter(activities).items() if count > 1}
     if repeated:
         findings.append({"rule": "repeated_activity", "severity": "review", "detail": str(repeated)})
@@ -59,7 +60,7 @@ def calculate(cases: list[Case]):
         categories[case.attributes.get("Item Category", "Unknown")].append(case.observed_hours)
         organizations[case.attributes.get("Company", "Unknown")].append(case.observed_hours)
         rework += int(len(set(sequence)) < len(sequence))
-        for left, right in zip(ordered, ordered[1:]):
+        for left, right in pairwise(ordered):
             edges[(left.activity, right.activity)].append(
                 (right.timestamp - left.timestamp).total_seconds() / 3600)
         findings.extend({"case_id": case.case_id, **finding} for finding in compliance(case))

@@ -1,14 +1,14 @@
 # Release audit
 
-ProcessIQ is in local development. Release acceptance is open.
+The primary native investigation and independent approval path has been demonstrated in a local ProcessIQ workspace. Release acceptance remains open.
 
-| Requirement | Evidence | Remaining acceptance |
+| Requirement | Executed evidence | Remaining acceptance |
 |---|---|---|
-| Whole-case ingestion, deterministic analytics and Parquet | Synthetic regression suite, ASGI API checks and DuckDB round trip | Real BPI profiles, remaining interactive filters |
-| BPI provenance | [Versioned license and checksum record](docs/data-provenance.md) | Acquire matching raw bytes, record SHA-256 and measure all three profiles |
-| Knowledge and retrieval | [Native Ollama/Pgvector trial](docs/experiments/workspace-baseline.json) verified indexing, ranking and citation ACLs on fictional inputs | Knowledge UI, upload isolation and larger held-out retrieval/citation evaluation |
-| Model-selected investigations | [Adapter baseline](docs/experiments/ollama-baseline.json) recorded narrow tool selection and abstention. [Full graph trial](docs/experiments/workspace-baseline.json) abstained after reaching the generation limit without a tool call | Successful graph tool loop, persistent public entry points, event stream and recovery |
-| Human-reviewed simulation | Live PostgreSQL tests covered a competing approval, revision and idempotency checks, session revocation and audit writes. The documented runtime grants passed the browser workflow | Exception triggers and recovery integration |
-| Ten product views and accessible interaction | Six Chromium checks passed across desktop, tablet and mobile, with screenshots for the analytics and workflow scenarios | Five more views, keyboard and axe audits, complete visual coverage |
-| Deployment and supply chain | Versioned locks, [local setup](docs/deployment.md) and a verified disposable PostgreSQL dump and restore | CI and security scans, telemetry, Compose, reverse proxy and broader operational recovery |
-| Documentation and release | [Learning map](LEARNING_GUIDE.md) and initial requirement audit | Complete architecture, API, evaluation and operations documentation. Rehearse from a clean checkout |
+| Whole-case ingestion, deterministic analytics, DuckDB and Parquet | Synthetic regression and all three verified BPI profiles. [Profile results](docs/experiments/bpi-profiles-2026-12-12.json) | Complete operator-side provenance and visual checks on expanded data |
+| BPI licensing and matching bytes | Repository CC BY 4.0 record and conference XES matching the full uncompressed file size and MD5. [Provenance](docs/data-provenance.md) | Keep raw data and case-level artifacts local |
+| Knowledge, embeddings, versions and citations | Native Ollama embedding, PostgreSQL lexical retrieval, pgvector semantic search and hybrid fusion. Direct citation and version ACL denial verified. [Native results](docs/experiments/native-workspace-final-2026-12-12.json) | Larger held-out cases and positive PDF extraction coverage |
+| Genuine, persistent investigations | Live native Qwen calls to analytics and policy tools, structured output, persisted events and checkpoints, exact numerical tool results and independent approval | Broader semantic factuality, abstention, load and restart recovery measurements |
+| Human review and audit | Row-locked concurrent approval and idempotency tests. Genuine investigation linked to a proposal and independently approved and simulated | Automated exception triggers and broader audit lifecycle checks |
+| Ten integrated workspace views | Chromium across three viewport sizes. Primary analytics axe coverage in both themes and timeline keyboard verification | Expand scanner coverage to all views and flesh out remaining executive/operational controls |
+| Deployability and recovery | Local Compose, reverse proxy, Prometheus/Grafana and earlier PostgreSQL restore rehearsal | Verify restore for the expanded schema, host CI execution and clean image scans |
+| Supply chain gates | npm, pip-audit and Trivy source gates passed. Initial Trivy container images failed the high/critical gate | Rebuild and rescan until the high/critical gate passes |

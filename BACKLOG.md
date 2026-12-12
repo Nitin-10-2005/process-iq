@@ -2,11 +2,10 @@
 
 | Batch | Work | Status | Acceptance evidence or remaining check |
 |---|---|---|---|
-| A | Streaming XES, deterministic analytics, FastAPI, DuckDB/Parquet | Verified on the synthetic fixture | Core, API and Parquet tests passed |
-| A | BPI Challenge 2019 provenance and real profiles | License verified, acquisition blocked | Version 1 metadata confirmed. Both binary endpoints returned HTTP 504. Verify bytes and run all profiles |
-| B | Fictional corpus, chunking, ACLs, pgvector/FTS/RRF, citations | Service trial verified | Indexing, retrieval and isolation ran on PostgreSQL and native Ollama. Add authenticated upload, version history and citation views, then expand held-out evaluation |
-| C | Qwen provider, LangGraph, tools and durable execution | In progress | Narrow tool selection passed. Full graph emitted zero tool calls in its first trial. Complete queue/API/stream integration, persistence, retry and cancellation checks |
-| D | Sessions, draft, review, simulation and audit | Core path verified on PostgreSQL | Concurrency, idempotency, role checks and revocation passed. Add exception triggers and recovery verification |
-| E | Ten integrated views, accessibility and visual QA | In progress | Four analytics views and Workflow Automation are implemented. Add the other views, requested filters, keyboard and axe verification |
-| F | Evaluation, telemetry, CI, security and backups | In progress | Local database dump and restore verified. Expand evaluation and verify telemetry, scans and CI |
-| G | Release audit, learning guide and clean checkout | In progress | Initial audit and file map available. Resolve outstanding acceptance checks and rehearse clean checkout |
+| A | Streaming XES, deterministic analytics, FastAPI and DuckDB/Parquet | Verified | Synthetic regression, checksum-matched BPI ingestion and nested smoke/development/expanded Parquet counts |
+| B | Fictional corpus, version history, ACLs, pgvector/FTS/RRF, uploads and citations | Local integration verified | Native embedding and retrieval, versioned text/Markdown uploads, inaccessible passages and invalid PDF tested. Expand held-out cases and positive PDF coverage |
+| C | Qwen tool calls, LangGraph checkpoints, events, retries and human workflow handoff | Primary path verified | Native combined and numerical investigations passed. Expand factuality, abstention, shutdown recovery and load testing |
+| D | Sessions, draft, independent review, simulation and audit | Human approval verified | PostgreSQL concurrency, idempotency, separate staff roles and durable linked evidence. Automated exception triggers remain open |
+| E | Ten integrated product views, filtering and visual QA | Core views verified | Three viewport sizes and both themes captured for new views and primary analytics. Extend automated accessibility coverage and acceptance of all controls |
+| F | Evaluation, telemetry, CI, security and backups | Release gate open | Local Compose, Prometheus/Grafana, dependency audits, source scans and earlier recovery drill. Resolve image findings, run hosted CI when authorized and broaden restore checks |
+| G | Release audit, learning guide and clean checkout | In progress | Requirements mapped to evidence. Complete clean-checkout rehearsal and outstanding release gates |

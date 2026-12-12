@@ -131,3 +131,35 @@ def inspect_citation(actor: Principal, citation: str):
     if not result:
         raise PermissionError('Evidence unavailable or access denied')
     return result
+
+
+def documents(actor):
+    require_role(actor, {'analyst', 'manager', 'admin'})
+    with engine().connect() as connection:
+        return rows(connection, f"""
+            SELECT d.id,d.title,d.owner_id,d.allowed_roles,d.current_version,d.created_at
+            FROM documents d WHERE {ACL} ORDER BY d.created_at DESC,d.id LIMIT 100
+        """, accessible(actor))
+
+
+def versions(actor, identifier):
+    require_role(actor, {'analyst', 'manager', 'admin'})
+    with engine().connect() as connection:
+        return rows(connection, f"""
+            SELECT v.version,v.filename,v.checksum,v.embedding_model,v.embedding_digest,v.chunk_config,v.created_at
+            FROM document_versions v JOIN documents d ON d.id=v.document_id
+            WHERE {ACL} AND d.id=:id ORDER BY v.version DESC LIMIT 100
+        """, {**accessible(actor), 'id': identifier})
+
+
+def inspect_many(actor, citations):
+    require_role(actor, {'analyst', 'manager', 'admin'})
+    if not citations:
+        return {}
+    with engine().connect() as connection:
+        matched = rows(connection, f"""
+            SELECT c.citation,c.content,c.heading,c.document_id,c.version,d.title
+            FROM chunks c JOIN documents d ON d.id=c.document_id
+            WHERE {ACL} AND c.citation=ANY(:citations)
+        """, {**accessible(actor), 'citations': sorted(set(citations))})
+    return {row['citation']: row for row in matched}

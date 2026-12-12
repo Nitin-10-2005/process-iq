@@ -1,9 +1,12 @@
 """Read-only typed tools. Authorization is enforced independently of the model."""
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
 from processiq.analytics import calculate, case_summary, compliance
 from processiq.security import require_role
-from processiq.services.knowledge import search, inspect_citation
+from processiq.services.knowledge import inspect_citation, search
+
 
 class Arguments(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -39,9 +42,10 @@ TOOLS = {
     'inspect_citation': (Citation, 'Read a cited source passage with independently enforced access control.'),
 }
 
-def tool_schemas():
+def tool_schemas(names=None):
     return [{'type': 'function', 'function': {'name': name, 'description': description,
-            'parameters': model.model_json_schema()}} for name, (model, description) in TOOLS.items()]
+            'parameters': model.model_json_schema()}} for name, (model, description) in TOOLS.items()
+            if names is None or name in names]
 
 def execute_tool(name, arguments, actor, cases):
     require_role(actor, {'analyst', 'manager', 'admin'})

@@ -123,3 +123,35 @@ def test_review_concurrency_idempotency_and_session_revocation(database):
             assert audit_count["n"] == 4
         assert client.delete("/api/v1/session", headers=ORIGIN).status_code == 204
         assert client.get("/api/v1/session", headers={"Cookie": f"{COOKIE}={analyst_cookie}"}).status_code == 401
+
+
+def test_investigation_queue_idempotency_and_resumable_events(database):
+    _, owner_email = make_account(database, "analyst")
+    _, unrelated_email = make_account(database, "manager")
+    with TestClient(app, base_url="https://testserver") as owner:
+        # Exercise PostgreSQL queue/event behavior with the inference worker disabled.
+        app.state.worker_enabled = True
+        unrelated = TestClient(app, base_url="https://testserver")
+        sign_in(owner, owner_email)
+        sign_in(unrelated, unrelated_email)
+        draft = {"question": "Get the timeline for DEMO-0001", "mode": "analytics",
+                 "idempotency_key": str(uuid4())}
+        created = owner.post("/api/v1/investigations", json=draft, headers=ORIGIN)
+        assert created.status_code == 202
+        identifier = created.json()["id"]
+        assert owner.post("/api/v1/investigations", json=draft, headers=ORIGIN).json()["id"] == identifier
+        conflicting = owner.post("/api/v1/investigations", json={**draft, "mode": "policy"}, headers=ORIGIN)
+        assert conflicting.status_code == 409
+        path = f"/api/v1/investigations/{identifier}"
+        assert unrelated.get(path).status_code == 404
+        assert unrelated.get(path + "/events").status_code == 404
+        assert unrelated.post(path + "/cancel", headers=ORIGIN).status_code == 404
+        assert owner.post(path + "/cancel", headers=ORIGIN).json()["status"] == "cancelled"
+        stream = owner.get(path + "/events")
+        assert stream.status_code == 200
+        cursor = next(line[4:] for line in stream.text.splitlines() if line.startswith("id: "))
+        replay = owner.get(path + "/events", headers={"Last-Event-ID": cursor})
+        assert '"kind": "queued"' not in replay.text
+        assert '"kind": "cancelled"' in replay.text
+        assert owner.post(path + "/retry", headers=ORIGIN).json()["status"] == "queued"
+        assert owner.post(path + "/cancel", headers=ORIGIN).json()["status"] == "cancelled"

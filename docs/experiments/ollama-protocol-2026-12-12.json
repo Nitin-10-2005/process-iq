@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-12",
+  "provider": "native Ollama 0.40.21",
+  "model": "qwen3:4b",
+  "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "method": "Sequential native /api/chat requests at temperature zero and context 4096. Each row is a single observation. The thinking comparison used different generation ceilings and was not a controlled latency comparison.",
+  "observations": [
+    {"scope": "single timeline tool", "think": false, "budget": 256, "request_bytes": 614, "input_tokens": 169, "output_tokens": 151, "latency_ms": 7713, "tool": "case_timeline", "arguments": {"case_id": "DEMO-0001"}, "done_reason": "stop"},
+    {"scope": "single timeline tool", "think": true, "budget": 768, "request_bytes": 613, "input_tokens": 169, "output_tokens": 151, "latency_ms": 4567, "tool": "case_timeline", "arguments": {"case_id": "DEMO-0001"}, "done_reason": "stop"},
+    {"scope": "original seven-tool investigation", "think": false, "budget": 1024, "request_bytes": 3797, "input_tokens": 721, "output_tokens": 1024, "latency_ms": 35283, "tool": null, "done_reason": "length"},
+    {"scope": "three tools with isolated timeline question", "think": false, "budget": 384, "request_bytes": 1439, "input_tokens": 313, "output_tokens": 306, "latency_ms": 10057, "tool": "case_timeline", "arguments": {"case_id": "DEMO-0001"}, "done_reason": "stop"}
+  ]
+}

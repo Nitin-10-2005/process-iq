@@ -68,7 +68,7 @@ def parse_trace(trace, report):
     for index, node in enumerate(nodes):
         values = attributes(node)
         try:
-            timestamp = datetime.fromisoformat(values["time:timestamp"].replace("Z", "+00:00"))
+            timestamp = datetime.fromisoformat(values["time:timestamp"])
             events.append(Event(values["concept:name"], timestamp,
                                 values.get("org:resource", "Unknown"), index))
         except (KeyError, ValueError) as exc:

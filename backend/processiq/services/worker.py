@@ -1,71 +1,141 @@
-"""Single persistent DB queue worker. Failed/interrupted jobs need explicit retry."""
+"""PostgreSQL-backed investigation worker with bounded runs and durable events."""
+
 import json
 import logging
 import os
 from threading import Event, Thread
+
+from langgraph.checkpoint.postgres import PostgresSaver
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from processiq.ai.agent import GRAPH_VERSION, PROMPT_VERSION, InvestigationFailure, build_graph, initial_state
+from processiq.ai.provider import OllamaProvider, ProviderError
 from processiq.database import engine, one
+from processiq.metrics import RUN_OUTCOMES, instrument_event
 from processiq.security import Principal
+from processiq.services.investigations import record_event
 
 logger = logging.getLogger(__name__)
 
 
-def run_job(job, cases, stop):
-    from langgraph.checkpoint.postgres import PostgresSaver
-    from processiq.ai.agent import build_graph, initial_state, PROMPT_VERSION, GRAPH_VERSION
-    from processiq.ai.provider import OllamaProvider
+def checkpoint_url(variable="DATABASE_URL"):
+    return os.environ[variable].replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def finish(job, status, result=None, error=None):
+    with engine().begin() as connection:
+        changed = one(connection, """
+            UPDATE agent_runs
+            SET status=CASE WHEN cancel_requested THEN 'cancelled' ELSE :status END,
+                result=CASE WHEN cancel_requested THEN NULL ELSE CAST(:result AS jsonb) END,
+                error=:error, updated_at=now()
+            WHERE id=:id AND attempt=:attempt AND status='running'
+            RETURNING status
+        """, {"id": job["id"], "attempt": job["attempt"], "status": status,
+              "result": json.dumps(result) if result is not None else None, "error": error})
+        if changed:
+            record_event(connection, job["id"], changed["status"], {"attempt": job["attempt"], "error": error})
+    if changed:
+        RUN_OUTCOMES.labels(changed["status"]).inc()
+
+
+def run_job(job, cases, dataset, stop):
     def emit(kind, payload):
         with engine().begin() as connection:
-            connection.execute(text('INSERT INTO run_events(run_id,kind,payload) VALUES(:id,:kind,CAST(:payload AS jsonb))'),
-                               {'id': job['id'], 'kind': kind, 'payload': json.dumps(payload, default=str)})
-            connection.execute(text('UPDATE agent_runs SET updated_at=now() WHERE id=:id'), {'id': job['id']})
+            changed = connection.execute(text("""
+                UPDATE agent_runs SET updated_at=now() WHERE id=:id AND attempt=:attempt AND status='running'
+            """), {"id": job["id"], "attempt": job["attempt"]})
+            if changed.rowcount:
+                record_event(connection, job["id"], kind, {**payload, "attempt": job["attempt"]})
+        if changed.rowcount:
+            instrument_event(kind, payload)
+
     def cancelled():
+        if stop.is_set():
+            return True
         with engine().connect() as connection:
-            row = one(connection, 'SELECT r.cancel_requested,u.active,u.role FROM agent_runs r JOIN app_users u ON u.id=r.owner_id WHERE r.id=:id', {'id': job['id']})
-        return stop.is_set() or row['cancel_requested'] or not row['active'] or row['role'] != job['role']
+            row = one(connection, """
+                SELECT r.cancel_requested,u.active,u.role,r.status,r.attempt FROM agent_runs r
+                JOIN app_users u ON u.id=r.owner_id WHERE r.id=:id
+            """, {"id": job["id"]})
+        return (not row or row["cancel_requested"] or not row["active"] or row["role"] != job["role"]
+                or row["attempt"] != job["attempt"] or row["status"] != "running")
+
     try:
         if cancelled():
-            raise InterruptedError('Cancelled before execution')
+            raise InterruptedError("Investigation cancelled")
+        if dataset != job["config"].get("dataset"):
+            raise InvestigationFailure("The selected dataset changed")
         provider = OllamaProvider()
         inventory = provider.inventory()
-        emit('configuration', {'models': [{'name': m['name'], 'digest': m['digest']} for m in inventory.get('models', [])],
-                               'prompt_version': PROMPT_VERSION, 'graph_version': GRAPH_VERSION, 'attempt': job['attempt']})
-        url = os.environ['DATABASE_URL'].replace('postgresql+psycopg://', 'postgresql://', 1)
-        with PostgresSaver.from_conn_string(url) as saver:
-            graph = build_graph(provider, Principal(job['owner_id'], job['role']), cases, emit, cancelled, saver)
-            state = graph.invoke(initial_state(job['question']), {'configurable': {'thread_id': f"{job['id']}:{job['attempt']}"}, 'recursion_limit': 20})
-        with engine().begin() as connection:
-            connection.execute(text("UPDATE agent_runs SET status=CASE WHEN cancel_requested THEN 'cancelled' ELSE 'completed' END,result=CAST(:result AS jsonb),updated_at=now() WHERE id=:id AND status='running'"),
-                               {'id': job['id'], 'result': json.dumps(state['result'])})
-    except Exception as exc:
-        status = 'cancelled' if isinstance(exc, InterruptedError) else 'failed'
-        emit('failure', {'type': type(exc).__name__, 'message': 'Execution incomplete. Inspect service readiness and retry.'})
-        with engine().begin() as connection:
-            connection.execute(text('UPDATE agent_runs SET status=:status,error=:error,updated_at=now() WHERE id=:id AND status=\'running\''),
-                               {'id': job['id'], 'status': status, 'error': type(exc).__name__})
+        requested = {provider.model, provider.embedding_model, provider.embedding_model + ":latest"}
+        emit("configuration", {"models": [{"name": m["name"], "digest": m["digest"]}
+                                         for m in inventory.get("models", []) if m["name"] in requested],
+                               "prompt_version": PROMPT_VERSION, "graph_version": GRAPH_VERSION})
+        with PostgresSaver.from_conn_string(checkpoint_url()) as saver:
+            graph = build_graph(provider, Principal(job["owner_id"], job["role"]), cases, emit, cancelled, saver)
+            state = graph.invoke(initial_state(job["question"], job["config"]["mode"]), {
+                "configurable": {"thread_id": f"{job['id']}:{job['attempt']}"},
+                "recursion_limit": 20,
+            })
+        if cancelled():
+            raise InterruptedError("Investigation cancelled")
+        finish(job, "completed", state["result"])
+    except InterruptedError:
+        status = "failed" if stop.is_set() else "cancelled"
+        finish(job, status, error="Worker stopped; retry the investigation" if stop.is_set() else None)
+    except (InvestigationFailure, ProviderError) as exc:
+        finish(job, "failed", error=str(exc))
+    except Exception as exc:  # noqa: BLE001 - persist a sanitized terminal state at the worker boundary
+        logger.error("Investigation worker failed: %s", type(exc).__name__)
+        finish(job, "failed", error="Investigation could not be completed. Check local service readiness.")
 
 
-def run_worker(cases, stop):
+def claim_job():
+    with engine().begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(413900064)"))
+        expired = connection.execute(text("""
+            UPDATE agent_runs SET status=CASE WHEN cancel_requested THEN 'cancelled' ELSE 'failed' END,
+                error='Worker lease expired; explicit retry required',updated_at=now()
+            WHERE status='running' AND updated_at<now()-interval '7 minutes' RETURNING id,status,attempt
+        """)).mappings()
+        for row in expired:
+            record_event(connection, row["id"], row["status"], {"attempt": row["attempt"], "reason": "lease"})
+        job = one(connection, """
+            SELECT r.*,u.role FROM agent_runs r JOIN app_users u ON u.id=r.owner_id
+            WHERE r.status='queued' AND NOT EXISTS (SELECT 1 FROM agent_runs WHERE status='running')
+            ORDER BY r.created_at,r.id FOR UPDATE OF r SKIP LOCKED LIMIT 1
+        """)
+        if job:
+            connection.execute(text("""
+                UPDATE agent_runs SET status='running',attempt=attempt+1,updated_at=now() WHERE id=:id
+            """), {"id": job["id"]})
+            job["attempt"] += 1
+            record_event(connection, job["id"], "running", {"attempt": job["attempt"]})
+        return job
+
+
+def run_worker(cases, dataset, stop):
     while not stop.is_set():
         try:
-            with engine().begin() as connection:
-                # No auto-replay: abandoned leases become explicitly failed.
-                connection.execute(text("UPDATE agent_runs SET status='failed',error='Interrupted execution; explicit retry required' WHERE status='running' AND updated_at<now()-interval '7 minutes'"))
-                job = one(connection, "SELECT r.*,u.role,u.active FROM agent_runs r JOIN app_users u ON u.id=r.owner_id WHERE r.status='queued' ORDER BY r.created_at FOR UPDATE OF r SKIP LOCKED LIMIT 1")
-                if job:
-                    connection.execute(text("UPDATE agent_runs SET status='running',attempt=attempt+1,updated_at=now() WHERE id=:id"), {'id': job['id']})
-                    job['attempt'] += 1
+            job = claim_job()
             if job:
-                run_job(job, cases, stop)
+                run_job(job, cases, dataset, stop)
             else:
-                stop.wait(1)
-        except Exception:
-            logger.error('Worker database operation failed; retrying in five seconds')
+                stop.wait(0.5)
+        except SQLAlchemyError:
+            logger.error("Worker database operation failed")
             stop.wait(5)
 
 
-def start_worker(cases):
+def start_worker(cases, dataset):
     stop = Event()
-    thread = Thread(target=run_worker, args=(cases, stop), daemon=True, name='processiq-worker')
+    thread = Thread(target=run_worker, args=(cases, dataset, stop), daemon=True, name="processiq-worker")
     thread.start()
-    return stop, thread
+    return stop
+
+
+if __name__ == "__main__":
+    with PostgresSaver.from_conn_string(checkpoint_url("MIGRATION_DATABASE_URL")) as checkpointer:
+        checkpointer.setup()

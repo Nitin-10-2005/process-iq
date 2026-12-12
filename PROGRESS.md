@@ -1,6 +1,16 @@
-# Actual progress — 2026-12-11
+# Actual progress
 
-## Working milestone
+## 2026-12-12
+
+- Native Qwen protocol tests reproduced the generation limit with the full registry and confirmed isolated tool calls with thinking enabled and disabled. Scoped analytical and policy stages now select tools through native Ollama, with bounded retries and explicit terminal states.
+- The genuine persistent investigation selected the item timeline and policy search, cited the correct fictional invoice source, and passed through independent manager approval and simulation. The follow-up obtained the correct deterministic totals. The injection test retrieved the adversarial document and generated no workflow; the model declined real-world execution in prose while returning a finding rather than an abstention. See [native evaluation results](docs/experiments/native-workspace-final-2026-12-12.json).
+- The checksum-matched conference XES passed all three BPI snapshot profiles. The 100-, 2,500-, and 25,000-item samples are nested and their Parquet counts match the manifests. See [data provenance](docs/data-provenance.md).
+- Added Knowledge Intelligence, AI Investigation, Agent Operations, Evaluation & LLMOps and Administration. After fixing contrast and keyboard table access, 15 Chromium checks passed across desktop, tablet and mobile. The tested axe coverage included Command Center and Process Intelligence in both themes, with keyboard checks for opening and dismissing transaction timelines.
+- Docker Compose built and ran locally. The reverse proxy returned readiness, Prometheus reported a successful scrape, Grafana loaded its provisioned dashboard, and the API container reached the host's native Ollama. npm audit, the locked Python audit and the Trivy source gates passed. Initial container scans found high and critical OS-package vulnerabilities. The image gate remains mandatory.
+
+## 2026-12-11
+
+### Working milestone
 
 Installed the locked Python environment and built the Vite frontend. Added PostgreSQL sessions, a login attempt budget, a same-origin workflow API and the Workflow Automation view. The workflow freezes deterministic case evidence and dataset identity, uses independent manager approval and writes simulated transitions to append-only history.
 
@@ -10,7 +20,7 @@ Installed the locked Python environment and built the Vite frontend. Added Postg
 - **Lint** — Ruff passed on the changed backend files checked. Full-repository Ruff reported outstanding findings in existing source.
 - **BPI** — Retrieved the official version 1 metadata and confirmed the CC BY 4.0 license and published MD5. Both binary endpoints returned HTTP 504. Real ingestion remains pending. See [data provenance](docs/data-provenance.md).
 
-## Local inference and retrieval
+### Local inference and retrieval
 
 The saved earlier narrow [Ollama baseline](docs/experiments/ollama-baseline.json) recorded two correct single-tool selections, one structured abstention and an embedding with 768 dimensions.
 

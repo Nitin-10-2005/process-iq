@@ -1,0 +1,86 @@
+{
+  "source": "ICPM conference compressed XES",
+  "match_repository_md5": "4eb909242351193a61e1c15b9c3cc814",
+  "canonical_xes_sha256": "af63bc687fc4152f2123b05c3af7772b37ef3fce2d3f67f812666c9e356baae7",
+  "archive_sha256": "43edc7abe7b53c75f53f91b6720ba20878de8a3216b5202ae22a0442b92e9c9a",
+  "profiles": {
+    "smoke": {
+      "quality": {
+        "traces_seen": 251734,
+        "valid_cases": 251734,
+        "selected_cases": 100,
+        "events_seen": 1595923,
+        "errors": {},
+        "warnings": {
+          "duplicate_events_preserved": 5019
+        }
+      },
+      "analytics": {
+        "cases": 100,
+        "events": 574,
+        "variants": 46,
+        "median_observed_hours": 1516.65,
+        "p90_observed_hours": 3231.283,
+        "rework_cases": 13,
+        "review_findings": 13
+      },
+      "parquet": {
+        "rows": 574,
+        "cases": 100,
+        "sha256": "bace9e104374df556e8ea5b1ad15e24fb3a4b6dd978ec30e4594e7d9c2a57bf6"
+      }
+    },
+    "development": {
+      "quality": {
+        "traces_seen": 251734,
+        "valid_cases": 251734,
+        "selected_cases": 2500,
+        "events_seen": 1595923,
+        "errors": {},
+        "warnings": {
+          "duplicate_events_preserved": 5019
+        }
+      },
+      "analytics": {
+        "cases": 2500,
+        "events": 15910,
+        "variants": 385,
+        "median_observed_hours": 1542.65,
+        "p90_observed_hours": 3024.487,
+        "rework_cases": 218,
+        "review_findings": 221
+      },
+      "parquet": {
+        "rows": 15910,
+        "cases": 2500,
+        "sha256": "3fb753b9496909e01f1726d4497e065a1b6e6d8fb2a891f8508218683bb0e953"
+      }
+    },
+    "expanded": {
+      "quality": {
+        "traces_seen": 251734,
+        "valid_cases": 251734,
+        "selected_cases": 25000,
+        "events_seen": 1595923,
+        "errors": {},
+        "warnings": {
+          "duplicate_events_preserved": 5019
+        }
+      },
+      "analytics": {
+        "cases": 25000,
+        "events": 157075,
+        "variants": 2107,
+        "median_observed_hours": 1542.1,
+        "p90_observed_hours": 3025.533,
+        "rework_cases": 2206,
+        "review_findings": 2234
+      },
+      "parquet": {
+        "rows": 157075,
+        "cases": 25000,
+        "sha256": "c7937585b43547cf65bc3f16e13d30af1da46ebcd432499d08dd8e4950bf6f8d"
+      }
+    }
+  }
+}

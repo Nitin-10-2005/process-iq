@@ -1,5 +1,6 @@
 """PostgreSQL persistence and role-independent database integrity constraints."""
 from pathlib import Path
+
 from alembic import op
 
 revision = '0001'

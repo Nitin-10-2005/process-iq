@@ -2,7 +2,7 @@
 import gzip
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from xml.etree.ElementTree import Element, ElementTree, SubElement
 
@@ -88,7 +88,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(ingest_xes(self.path), ingest_xes(zipped))
 
     def test_observed_duration_and_transition_math(self):
-        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 1, tzinfo=UTC)
         case = Case("item", {}, (Event("B", start + timedelta(hours=5), source_index=1),
                                   Event("A", start, source_index=0),
                                   Event("B", start + timedelta(hours=9), source_index=2)))
@@ -107,12 +107,12 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(percentile([0, 10], .9), 9)
 
     def test_equal_time_preserves_source_order(self):
-        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 1, tzinfo=UTC)
         case = Case("tie", {}, (Event("Z", start, source_index=0), Event("A", start, source_index=1)))
         self.assertEqual([e.activity for e in case.ordered], ["Z", "A"])
 
     def test_missing_receipt_is_review_not_confirmed_violation(self):
-        case = Case("x", {}, (Event("Clear Invoice", datetime(2026, 1, 1, tzinfo=timezone.utc)),))
+        case = Case("x", {}, (Event("Clear Invoice", datetime(2026, 1, 1, tzinfo=UTC)),))
         self.assertEqual(compliance(case)[0]["severity"], "review")
 
     def test_malformed_xml_fails(self):

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .analytics import case_summary, compliance
 from .security import Principal
-from .services import sessions, workflow_store
+from .services import investigations, sessions, workflow_store
 from .services.workflow import TEMPLATES
 
 router = APIRouter(prefix="/api/v1")
@@ -31,6 +31,7 @@ class Draft(Input):
     case_id: Nonempty = Field(max_length=150)
     proposal: Nonempty = Field(max_length=3000)
     idempotency_key: UUID
+    investigation_id: UUID | None = None
 
 
 class Decision(Input):
@@ -113,8 +114,14 @@ def create_workflow(payload: Draft, request: Request, actor: Actor):
             "screening": compliance(case),
             "dataset": request.app.state.meta["dataset"],
         }
+        if payload.investigation_id:
+            evidence["investigation"] = investigations.workflow_link(
+                actor, payload.investigation_id.hex, case.case_id, evidence["dataset"],
+            )
         return workflow_store.create(actor, payload.template, case.case_id, payload.proposal,
                                      evidence, str(payload.idempotency_key))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(403, str(exc)) from exc
     except ValueError as exc:
@@ -142,3 +149,18 @@ def history(identifier: UUID, actor: Actor):
         raise HTTPException(404, "Workflow not found") from exc
     except PermissionError as exc:
         raise HTTPException(403, str(exc)) from exc
+
+
+@router.get("/workflows/{identifier}/investigation")
+def workflow_investigation(identifier: UUID, actor: Actor):
+    try:
+        record = workflow_store.read(actor, identifier.hex)
+        linked = record["evidence"].get("investigation")
+        if not linked:
+            raise LookupError("No investigation attached")
+        run = investigations.get_run(actor, linked["id"], owner=record["owner_id"])
+        if not run["result"] or run["attempt"] != linked["attempt"]:
+            raise LookupError("Investigation evidence unavailable")
+        return {"id": run["id"], "result": run["result"]}
+    except (LookupError, PermissionError) as exc:
+        raise HTTPException(404, "Investigation evidence unavailable") from exc

@@ -16,8 +16,11 @@ def create(actor, template, case_id, proposal, evidence, key):
     if template not in TEMPLATES:
         raise ValueError('Unknown template')
     # Freeze the request body so key reuse with different evidence is rejected.
-    digest = hashlib.sha256(json.dumps({'template': template, 'case': case_id, 'proposal': proposal,
-                                       'citations': evidence.get('requested_citations', [])}, sort_keys=True).encode()).hexdigest()
+    request = {'template': template, 'case': case_id, 'proposal': proposal,
+               'citations': evidence.get('requested_citations', [])}
+    if evidence.get('investigation'):
+        request['investigation'] = evidence['investigation']['id']
+    digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
     evidence = {**evidence, 'request_digest': digest, 'simulation_only': True}
     with engine().begin() as connection:
         connection.execute(text('SELECT pg_advisory_xact_lock(hashtext(:key))'), {'key': actor.user_id + key})
@@ -71,6 +74,12 @@ def list_workflows(actor):
 
 
 def history(actor, identifier):
+    read(actor, identifier)
+    with engine().connect() as connection:
+        return rows(connection, 'SELECT actor_id,action,result,created_at FROM workflow_actions WHERE workflow_id=:id ORDER BY created_at,idempotency_key', {'id': identifier})
+
+
+def read(actor, identifier):
     require_role(actor, {'analyst', 'manager', 'admin'})
     with engine().connect() as connection:
         row = one(connection, 'SELECT * FROM workflows WHERE id=:id', {'id': identifier})
@@ -78,4 +87,4 @@ def history(actor, identifier):
             raise LookupError('Workflow not found')
         if not (actor.role in {'manager', 'admin'} and row['status'] != 'draft'):
             require_owner(actor, row['owner_id'])
-        return rows(connection, 'SELECT actor_id,action,result,created_at FROM workflow_actions WHERE workflow_id=:id ORDER BY created_at,idempotency_key', {'id': identifier})
+        return row

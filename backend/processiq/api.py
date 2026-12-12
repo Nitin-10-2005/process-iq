@@ -1,14 +1,20 @@
 """Local analytics and authenticated simulation workspace."""
 import os
 from contextlib import asynccontextmanager
+from datetime import UTC, date
 from pathlib import Path
+from time import monotonic
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from .agent_api import router as agent_router
 from .analytics import calculate, case_summary, compliance
 from .ingestion import checksum, ingest_xes
+from .knowledge_api import router as knowledge_router
+from .metrics import HTTP_LATENCY, HTTP_REQUESTS, prometheus_response
+from .operations_api import router as operations_router
 from .workspace_api import current_user, router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,11 +44,23 @@ async def lifespan(app):
     app.state.meta = {"provenance": provenance, "source": source.name, "quality": quality.to_dict(),
                       "mode": "local", "ai_inference": False,
                       "dataset": {"sha256": digest, "provenance": provenance, "profile": profile}}
-    yield
+    app.state.worker_enabled = app.state.database_enabled and os.environ.get("PROCESSIQ_AGENT_WORKER") == "1"
+    stop = None
+    if app.state.worker_enabled:
+        from .services.worker import start_worker
+        stop = start_worker(app.state.cases, app.state.meta["dataset"])
+    try:
+        yield
+    finally:
+        if stop:
+            stop.set()
 
 
 app = FastAPI(title="ProcessIQ API", version="0.1.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(agent_router)
+app.include_router(knowledge_router)
+app.include_router(operations_router)
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -58,12 +76,23 @@ def analytics_access(request: Request):
 @app.middleware("http")
 async def local_only(request: Request, call_next):
     host = request.headers.get("host", "").split(":")[0]
-    if host not in {"127.0.0.1", "localhost", "testserver"}:
+    internal_scrape = host == "api" and request.url.path == "/metrics"
+    if not internal_scrape and host not in {"127.0.0.1", "localhost", "testserver"}:
         return JSONResponse({"detail": "Local development only"}, status_code=403)
+    start = monotonic()
     response = await call_next(request)
+    route = getattr(request.scope.get("route"), "path", "unmatched")
+    HTTP_REQUESTS.labels(request.method if request.method in {"GET", "POST", "DELETE"} else "other",
+                         route, response.status_code).inc()
+    HTTP_LATENCY.labels(route).observe(monotonic() - start)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return prometheus_response()
 
 
 @app.get("/api/v1/health")
@@ -79,18 +108,37 @@ def readiness():
     return result
 
 
+def select_cases(category, company, start, end):
+    if start and end and start > end:
+        raise HTTPException(422, "Start date must be on or before end date")
+    for case in app.state.cases.values():
+        if category is not None and case.attributes.get("Item Category", "Unknown") != category:
+            continue
+        if company is not None and case.attributes.get("Company", "Unknown") != company:
+            continue
+        if start or end:
+            first = case.ordered[0].timestamp.astimezone(UTC).date()
+            if (start and first < start) or (end and first > end):
+                continue
+        yield case
+
+
 @app.get("/api/v1/analytics", dependencies=[Depends(analytics_access)])
-def analytics():
-    return {**app.state.analytics, "metadata": app.state.meta}
+def analytics(category: str | None = None, company: str | None = None,
+              start: date | None = None, end: date | None = None):
+    result = calculate(list(select_cases(category, company, start, end))) if any(
+        (category, company, start, end)
+    ) else app.state.analytics
+    return {**result, "metadata": app.state.meta}
 
 
 @app.get("/api/v1/cases", dependencies=[Depends(analytics_access)])
 def search_cases(q: str = Query("", max_length=120), category: str | None = None,
+                 company: str | None = None, start: date | None = None, end: date | None = None,
                  offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
-    matches = [case_summary(case) for case in app.state.cases.values()
-               if q.casefold() in case.case_id.casefold()
-               and (category is None or case.attributes.get("Item Category", "Unknown") == category)]
-    return {"total": len(matches), "items": matches[offset:offset + limit]}
+    search = q.casefold()
+    matches = [case for case in select_cases(category, company, start, end) if search in case.case_id.casefold()]
+    return {"total": len(matches), "items": [case_summary(case) for case in matches[offset:offset + limit]]}
 
 
 @app.get("/api/v1/cases/{case_id}", dependencies=[Depends(analytics_access)])

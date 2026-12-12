@@ -1,13 +1,13 @@
 """Run actual local inference; deterministic CI uses a separate test provider."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from processiq.ai.provider import OllamaProvider
 
 provider = OllamaProvider()
 inventory = provider.inventory()
-results = {'executed_at': datetime.now(timezone.utc).isoformat(), 'provider': 'ollama',
+results = {'executed_at': datetime.now(UTC).isoformat(), 'provider': 'ollama',
            'models': [{'name': m['name'], 'digest': m['digest']} for m in inventory['models']], 'cases': []}
 tool = {'type': 'function', 'function': {'name': 'case_timeline', 'description': 'Read complete events for a procurement item.',
         'parameters': {'type': 'object', 'properties': {'case_id': {'type': 'string'}}, 'required': ['case_id'], 'additionalProperties': False}}}

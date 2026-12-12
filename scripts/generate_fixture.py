@@ -1,7 +1,7 @@
 """Independent fictional data; never claims to reproduce BPI observations."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from xml.etree.ElementTree import Element, SubElement, ElementTree
+from xml.etree.ElementTree import Element, ElementTree, SubElement
 
 root = Element("log", {"xes.version": "1.0", "xmlns": "http://www.xes-standard.org/"})
 for index in range(36):
@@ -15,7 +15,7 @@ for index in range(36):
         activities.insert(2, "Record Goods Receipt")
     if index % 11 == 0:
         activities.remove("Record Invoice Receipt")
-    timestamp = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=index)
+    timestamp = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=index)
     for step, activity in enumerate(activities):
         timestamp += timedelta(hours=(index % 5 + 1) * (step + 1) * 3)
         event = SubElement(trace, "event")
