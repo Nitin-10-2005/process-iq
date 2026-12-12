@@ -42,7 +42,7 @@ test('native Ollama supplies analytical and cited evidence to human review', asy
     await expect(analyst.getByRole('button', { name: 'Draft a workflow' })).toBeVisible({ timeout: 155_000 });
     await expect(analyst.getByRole('heading', { name: 'evidence-a · case timeline' })).toBeVisible();
     await analyst.getByRole('button', { name: /Fictional Invoice Intake · Intake standard operating procedure/ }).first().click();
-    await expect(analyst.getByText('Preserve receipt references', { exact: false })).toBeVisible();
+    await expect(analyst.locator('blockquote').filter({ hasText: 'Preserve receipt references' })).toBeVisible();
     await analyst.screenshot({ path: 'test-results/native-investigation-evidence.png', fullPage: true });
 
     await analyst.getByRole('button', { name: 'Draft a workflow' }).click();
