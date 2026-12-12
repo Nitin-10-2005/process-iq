@@ -148,7 +148,7 @@ const checkGroups = [
   ['Tool and argument checks', /^(tool=|arg\.|correct item timeline|screening, timeline)/],
   ['Citation checks', /^(cite=|section=|cites |required retrievable)/],
   ['Exact-value checks', /^(kpi\.|edge=|exact ranking|zero matches|scanned)/],
-  ['Abstention checks', /abstain/],
+  ['Abstention checks', /abstain|abstention/],
 ] as const;
 
 function MeasuredQuality({ results }: { results: Evaluation['results']['results'] }) {
